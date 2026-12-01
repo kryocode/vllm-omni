@@ -1462,7 +1462,7 @@ class OmniDiffusionConfig:
             spec is not None
             and spec.backend.upper() == "RAINFUSION_ATTN"
             and spec.block_sparse is not None
-            and spec.block_sparse.parallel is not None
+            and getattr(spec.block_sparse, "parallel", None) is not None
             for spec in specs
         )
 
