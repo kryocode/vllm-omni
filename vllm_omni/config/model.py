@@ -176,7 +176,7 @@ class OmniModelConfig(ModelConfig):
     #: Dotted class path for this stage's optional scheduler window policy.
     scheduler_window_policy: str | None = None
 
-    def _normalized_compile_config(self):
+    def _normalized_compile_config(self) -> "OmniModelConfig":
         """Normalize volatile connector identities on a copy for both cache APIs."""
         from vllm_omni.distributed.omni_connectors.utils.config import connector_hash_factors
 
