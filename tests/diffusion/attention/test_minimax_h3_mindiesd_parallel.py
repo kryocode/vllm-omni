@@ -351,3 +351,16 @@ def test_cp_rejects_disabled_rf_hoisting_at_config_build():
         OmniDiffusionConfig(
             parallel_config={"ulysses_degree": 8, "allgather_degree": 2}, diffusion_attention_config={"default": sparse}
         )
+
+
+def test_cp_hoisting_check_skips_shared_block_sparse_adapter_specs():
+    # A shared block-sparse adapter spec carries no MindIE-SD parallel config, so the CP x Ulysses
+    # hoisting check must skip it instead of failing on a missing ``block_sparse`` attribute.
+    from vllm_omni.diffusion.data import BlockSparseAttentionSpec
+
+    adapter = BlockSparseAttentionSpec(name="block_sparse")
+    config = OmniDiffusionConfig(
+        parallel_config={"ulysses_degree": 8, "allgather_degree": 2},
+        diffusion_attention_config={"per_role": {"self": adapter}},
+    )
+    assert config.diffusion_attention_config.per_role["self"] is adapter

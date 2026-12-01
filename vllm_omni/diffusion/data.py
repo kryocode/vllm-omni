@@ -1711,7 +1711,9 @@ class OmniDiffusionConfig:
                 *(self.diffusion_attention_schedule.profiles.values() if self.diffusion_attention_schedule else ()),
             ):
                 for spec in (config.default, *config.per_role.values()):
-                    parallel = spec.block_sparse.parallel if spec and spec.block_sparse else None
+                    # BlockSparseAttentionSpec (shared adapters) carries no MindIE-SD parallel config.
+                    block_sparse = getattr(spec, "block_sparse", None)
+                    parallel = block_sparse.parallel if block_sparse is not None else None
                     if parallel is not None and not parallel.get("rainfusion_reorder_hoist", True):
                         raise ValueError(
                             "CP x Ulysses requires rainfusion_reorder_hoist=true; otherwise use pure Ulysses"
