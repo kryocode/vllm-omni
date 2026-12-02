@@ -85,8 +85,6 @@ For common configuration and selector behavior, see the
 ## MiniMax-H3 distributed sparse attention
 
 `block_sparse.parallel` selects the [MindIE-SD executor](../parallelism/mindiesd.md).
-Overlap/hoisting default on; linear quantization does not choose attention precision,
-and sparse step/layer gates remain active.
 
 ## Wan2.2 T2V quantization on Ascend
 

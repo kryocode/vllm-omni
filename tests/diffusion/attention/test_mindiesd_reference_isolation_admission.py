@@ -2,15 +2,17 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM-Omni project
 """Reference isolation must not be bypassed by the complete SDK executor."""
 
-import pytest
 from types import SimpleNamespace
 
-from tests.diffusion.attention.test_minimax_h3_mindiesd_parallel import adapter, run  # noqa: F401
+import pytest
+
+from tests.diffusion.attention.test_minimax_h3_mindiesd_parallel import run
 from vllm_omni.diffusion.data import MindIEParallelConfig
 from vllm_omni.diffusion.kv_offload_config import REFERENCE_ISOLATION
 from vllm_omni.diffusion.models.minimax_h3.attention.rf_reorder_hoist import maybe_hoist_branch
 
 pytestmark = [pytest.mark.core_model, pytest.mark.diffusion, pytest.mark.parallel, pytest.mark.cpu]
+pytest_plugins = ["tests.diffusion.attention.test_minimax_h3_mindiesd_parallel"]
 
 
 def test_reference_isolation_declines_before_sdk_state_or_communication(adapter):
