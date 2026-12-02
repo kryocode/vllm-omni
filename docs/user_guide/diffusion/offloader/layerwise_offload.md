@@ -60,7 +60,6 @@ MindIE-SD CP2×U8 selects NUMA-local binding by default. An explicit
 `additional_config.enable_cpu_binding` setting takes precedence. Automatic
 binding preserves incoming affinity if topology or binding is unavailable.
 
-
 Cached AdaLN weights and scales retain their loaded dtype/stride. Budget,
 telemetry or copy failures leave ordinary LO available. The reserve is a
 startup check; it does not bound future activation/VAE memory. MiniMax-H3's
