@@ -56,8 +56,9 @@ def maybe_hoist_branch(branch, model) -> bool:
     ]
     if not any(config is not None and config.rainfusion_reorder_hoist for config in configs):
         return False
-    if getattr(getattr(model, "od_config", None), "kv_offload_config", None) is not None:
-        raise ValueError("RF reorder hoist cannot relabel a reference-KV reuse request")
+    od_config = getattr(model, "od_config", None)
+    if getattr(od_config, "kv_offload_config", None) is not None or getattr(od_config, "kv_isolate", False):
+        raise ValueError("RF reorder hoist cannot relabel a reference-KV reuse request or an isolated request")
     if not current_omni_platform.is_npu() or any(
         config is None or not config.rainfusion_reorder_hoist for config in configs
     ):

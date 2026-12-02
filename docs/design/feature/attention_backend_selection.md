@@ -165,6 +165,8 @@ it drains the device before releasing State and communication groups. H3
 relabels modalities before sharding. Step/layer gates still determine whether
 attention is sparse. Admitted calls execute both A2A directions inside SD.
 Incompatible reordered sparse calls raise instead of replaying collectives.
+Reference-isolated requests decline SDK delegation before resource allocation;
+RF reorder hoisting rejects reference isolation before relabeling tokens.
 
 ```mermaid
 flowchart LR

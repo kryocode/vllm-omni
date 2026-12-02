@@ -11,6 +11,7 @@ import torch.distributed as dist
 
 from vllm_omni.diffusion.attention.distributed_sparse_attention import MindIEParallelResource
 from vllm_omni.diffusion.forward_context import get_ulysses_mode
+from vllm_omni.diffusion.kv_offload_config import REFERENCE_ISOLATION
 from vllm_omni.platforms import current_omni_platform
 
 if TYPE_CHECKING:
@@ -91,6 +92,7 @@ def try_distributed_sparse_attention(
     if any(
         metadata.extra.get(name) is not None
         for name in (
+            REFERENCE_ISOLATION,
             "minimax_h3_reference_kv_post_parallel",
             "minimax_h3_compact_reference_rows",
             "gate_compress",
