@@ -1460,6 +1460,7 @@ class OmniDiffusionConfig:
         specs = [attention.default, *attention.per_role.values()]
         return any(
             spec is not None
+            and isinstance(spec, AttentionSpec)
             and spec.backend.upper() == "RAINFUSION_ATTN"
             and spec.block_sparse is not None
             and getattr(spec.block_sparse, "parallel", None) is not None

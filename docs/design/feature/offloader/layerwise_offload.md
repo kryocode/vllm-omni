@@ -70,6 +70,8 @@ will fit; this policy does not provide an automatic generation retry.
 
 ## Invariants and limitations
 
+- Selected-block attention specs do not qualify for complete-SDK automatic CPU
+  binding and are handled without reading complete-backend-only fields.
 - Each offloaded tensor has one pinned host backing store.
 - Parameter identity is preserved when storage is rebound.
 - Blocks with heterogeneous shapes and dtypes use their recorded metadata;
