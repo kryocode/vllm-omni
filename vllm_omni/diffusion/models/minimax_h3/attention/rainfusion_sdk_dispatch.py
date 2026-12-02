@@ -15,7 +15,7 @@ from vllm_omni.diffusion.kv_offload_config import REFERENCE_ISOLATION
 from vllm_omni.platforms import current_omni_platform
 
 if TYPE_CHECKING:
-    from vllm_omni.diffusion.attention.backends.abstract import AttentionMetadata
+    from vllm_omni.diffusion.attention.backends.abstract import AttentionBackend, AttentionImpl, AttentionMetadata
     from vllm_omni.diffusion.attention.layer import Attention
 
 
@@ -54,10 +54,14 @@ def try_distributed_sparse_attention(
     key: torch.Tensor,
     value: torch.Tensor,
     metadata: AttentionMetadata,
+    *,
+    resolved_attention: tuple[AttentionImpl | torch.nn.Module, type[AttentionBackend] | None, object] | None = None,
 ) -> torch.Tensor | None:
     """Run the full executor, or decline before state allocation/communication."""
-    impl, backend, _ = attention.effective_attention()
-    if not current_omni_platform.is_npu() or backend is None or backend.get_name() != "RAINFUSION_ATTN":
+    if not current_omni_platform.is_npu():
+        return None
+    impl, backend, _ = resolved_attention if resolved_attention is not None else attention.effective_attention()
+    if backend is None or backend.get_name() != "RAINFUSION_ATTN":
         return None
     config = impl.rainfusion.parallel
     if config is None:
@@ -74,12 +78,8 @@ def try_distributed_sparse_attention(
         or attention.paged_kv_cache_role is not None
         or query.ndim != 4
         or query.shape[0] != 1
-        or query.shape != key.shape
-        or query.shape != value.shape
-        or any(
-            t.dtype not in allowed_dtypes or t.dtype != query.dtype or t.device != query.device
-            for t in (query, key, value)
-        )
+        or query.dtype not in allowed_dtypes
+        or any(t.shape != query.shape or t.dtype != query.dtype or t.device != query.device for t in (key, value))
         or metadata.full_attn_spans is not None
         or metadata.attn_mask is not None
     ):
