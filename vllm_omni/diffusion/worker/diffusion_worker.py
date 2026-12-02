@@ -594,11 +594,13 @@ class DiffusionWorker:
 
         self.cpu_affinity_bound = maybe_bind_npu_offload_cpu(self.od_config, self.device)
         current_omni_platform.set_device(self.device)
-        validate_hccl_overlap_config(
-            (self.od_config.additional_config or {}).get("hccl_expansion_mode"),
-            getattr(self.od_config.parallel_config, "ulysses_overlap_chunks", 0),
-            self.device,
-        )
+        hccl_mode = (getattr(self.od_config, "additional_config", None) or {}).get("hccl_expansion_mode")
+        if type(hccl_mode) is int and hccl_mode == 3:
+            validate_hccl_overlap_config(
+                hccl_mode,
+                getattr(getattr(self.od_config, "parallel_config", None), "ulysses_overlap_chunks", 0),
+                self.device,
+            )
 
         # Create vllm_config for parallel configuration. Pass explicit device_config
         # so DeviceConfig does not rely on current_platform in worker subprocesses.
