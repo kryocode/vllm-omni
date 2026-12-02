@@ -67,6 +67,7 @@ from vllm_omni.diffusion.distributed.parallel_state import (
     init_distributed_environment,
     initialize_model_parallel,
     model_parallel_is_initialized,
+    validate_hccl_overlap_config,
 )
 from vllm_omni.diffusion.forward_context import set_forward_context
 from vllm_omni.diffusion.ipc import (
@@ -593,6 +594,11 @@ class DiffusionWorker:
 
         self.cpu_affinity_bound = maybe_bind_npu_offload_cpu(self.od_config, self.device)
         current_omni_platform.set_device(self.device)
+        validate_hccl_overlap_config(
+            (self.od_config.additional_config or {}).get("hccl_expansion_mode"),
+            getattr(self.od_config.parallel_config, "ulysses_overlap_chunks", 0),
+            self.device,
+        )
 
         # Create vllm_config for parallel configuration. Pass explicit device_config
         # so DeviceConfig does not rely on current_platform in worker subprocesses.
