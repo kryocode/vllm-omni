@@ -91,7 +91,6 @@ class MindIEParallelResource:
             self.completed_calls += 1
             return output
         except Exception:
-            # No alternate transport or replay after a partial collective.
             self.failed = True
             raise
         finally:
@@ -102,7 +101,6 @@ class MindIEParallelResource:
             return
         if self.active:
             raise RuntimeError("cannot close active MindIE parallel resource")
-        # Synchronization failure leaves the state and its storage intact.
         with torch.npu.device(self.device):
             platforms.current_omni_platform.synchronize()
         logger.debug("MindIE-SD pipeline closed.", extra={"completed_calls": self.completed_calls})

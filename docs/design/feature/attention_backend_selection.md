@@ -160,27 +160,12 @@ instead owns communication and requires `skip_sequence_parallel=True`.
 
 ## MiniMax-H3 MindIE-SD
 
-The SP coordinator owns `ParallelState` per topology, device, and provider;
-it drains the device before releasing State and communication groups. H3
-relabels modalities before sharding. Step/layer gates still determine whether
-attention is sparse. Admitted calls execute both A2A directions inside SD.
-Incompatible reordered sparse calls raise instead of replaying collectives.
-Reference-isolated requests decline SDK delegation before resource allocation;
-RF reorder hoisting rejects reference isolation before relabeling tokens.
-
-```mermaid
-flowchart LR
-    A[H3 RF layout and modality labels] --> B[Omni Ulysses and optional CP groups]
-    B --> C[SD A2A and CP KV exchange]
-    C --> D[RainFusion, Eagle BSA, Eagle QBSA or native MXFP8 BSA]
-    D --> E[SD reverse A2A and Omni output]
-```
+The SP coordinator drains owned SDK state before teardown. H3 relabels tokens before sharding; sparse gates remain active and SD owns both A2A directions.
+Reference isolation declines delegation before allocation and rejects hoisting; other incompatible reordered calls raise. See the [configuration contract](../../user_guide/diffusion/parallelism/mindiesd.md).
 
 ### MindIE-SD benchmarking
 
-Measure synchronized DiT and end-to-end latency after warmup; record model,
-input, precision, topology, SDK/Omni revisions and evidence of SDK dispatch.
-CPU contracts do not qualify native numerics or performance.
+Record hot synchronized DiT/E2E samples, inputs, topology, revisions and SDK path evidence; CPU tests do not qualify NPU numerics or performance.
 
 ## Adding or changing a backend
 

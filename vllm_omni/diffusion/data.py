@@ -1711,7 +1711,6 @@ class OmniDiffusionConfig:
                 *(self.diffusion_attention_schedule.profiles.values() if self.diffusion_attention_schedule else ()),
             ):
                 for spec in (config.default, *config.per_role.values()):
-                    # BlockSparseAttentionSpec (shared adapters) carries no MindIE-SD parallel config.
                     block_sparse = getattr(spec, "block_sparse", None)
                     parallel = block_sparse.parallel if block_sparse is not None else None
                     if parallel is not None and not parallel.get("rainfusion_reorder_hoist", True):

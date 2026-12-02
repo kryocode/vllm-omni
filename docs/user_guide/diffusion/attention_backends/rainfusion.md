@@ -84,13 +84,9 @@ For common configuration and selector behavior, see the
 
 ## MiniMax-H3 distributed sparse attention
 
-Set `block_sparse.parallel` to use the MiniMax-H3 MindIE-SD executor with
-RF-v2 BF16/FP16 CANN, RF-v3 BF16/FP16 Eagle, RF-v3 mix Eagle, or RF-v3 MXFP8 CANN.
-Communication/compute overlap and RF reorder hoist default to enabled.
-Linear-layer int8 quantization does not select attention precision;
-existing sparse step/layer gates still apply. See the
-[parallel attention guide](../parallelism/mindiesd.md) for configuration,
-supported layouts, request-level reorder and state ownership.
+`block_sparse.parallel` selects the [MindIE-SD executor](../parallelism/mindiesd.md).
+Overlap/hoisting default on; linear quantization does not choose attention precision,
+and sparse step/layer gates remain active.
 
 ## Wan2.2 T2V quantization on Ascend
 

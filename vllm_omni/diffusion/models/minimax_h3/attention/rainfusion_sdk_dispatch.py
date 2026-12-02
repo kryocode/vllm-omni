@@ -145,8 +145,6 @@ def try_distributed_sparse_attention(
         raise RuntimeError("MindIE parallel configuration must agree across layers sharing a communicator/device")
     tensors = (query, key, value)
     if precision == "fp16" and query.dtype != torch.float16:
-        # H3's BF16 producer stays unchanged; this explicit mode selects FP16
-        # attention operands and restores the producer dtype on return.
         tensors = (query.to(torch.float16), key.to(torch.float16), value.to(torch.float16))
     return resource.execute(
         *tensors,
