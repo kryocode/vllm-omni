@@ -52,6 +52,8 @@ Configuration, stage transport and CLI preserve the requested cache limit
 and free-memory reserve. The backend selects materialized parameters and
 buffers within AdaLN-named DiT modules after loading/quantization; selection
 does not depend on attention precision or a device generation.
+Selected-block attention specs do not qualify for complete-SDK automatic CPU
+binding and are handled without reading complete-backend-only fields.
 
 Cache preparation copies every selected tensor with its recorded dtype and
 stride before rebinding any model storage. Budget, memory-query, or copy
@@ -70,8 +72,6 @@ will fit; this policy does not provide an automatic generation retry.
 
 ## Invariants and limitations
 
-- Selected-block attention specs do not qualify for complete-SDK automatic CPU
-  binding and are handled without reading complete-backend-only fields.
 - Each offloaded tensor has one pinned host backing store.
 - Parameter identity is preserved when storage is rebound.
 - Blocks with heterogeneous shapes and dtypes use their recorded metadata;
