@@ -254,6 +254,11 @@ vllm serve Qwen/Qwen-Image --omni --ulysses-degree 2 --ulysses-a2a-backend copy_
 On NPU, the flag retains the existing
 [NPU symmetric-memory requirements](../../../design/feature/sequence_parallel.md#npu-symmetric-memory-ulysses).
 
+On A5, native `ulysses_overlap_chunks>0` cannot be combined with
+`additional_config.hccl_expansion_mode=3` (AIV): this combination has a measured
+performance regression. Use mode 2 or disable native chunking; startup rejects
+the combination before creating communication groups.
+
 ## Best Practices
 
 ### When to Use
