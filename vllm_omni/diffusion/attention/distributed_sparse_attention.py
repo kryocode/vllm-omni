@@ -42,7 +42,6 @@ class MindIEParallelResource:
         self.sparse_type = sparse_type
         self.bsa_backend = resolve_mindie_sparse_backend(sparse_type, precision, bsa_backend)
         from mindiesd.parallel import ParallelState
-
         self.state: ParallelState | None = ParallelState(
             group=group,
             cp_group=cp_group,
@@ -72,7 +71,6 @@ class MindIEParallelResource:
         if self.active:
             raise RuntimeError("concurrent calls cannot share a MindIE parallel resource")
         from mindiesd.parallel import distributed_sparse_attention
-
         self.active = True
         try:
             output = distributed_sparse_attention(

@@ -45,27 +45,13 @@ def supports_mindiesd_ulysses(strategy) -> bool:
     )
 
 
-def try_distributed_sparse_attention(
-    attention: Attention,
-    query: torch.Tensor,
-    key: torch.Tensor,
-    value: torch.Tensor,
-    metadata: AttentionMetadata,
-    *,
-    resolved_attention: tuple[AttentionImpl | torch.nn.Module, type[AttentionBackend] | None, object] | None = None,
-) -> torch.Tensor | None:
-    """Run the full executor, or decline before state allocation/communication."""
+def _validate_mindiesd_execution(attention, query, key, value, metadata, resolved_attention):
     if not current_omni_platform.is_npu():
         return None
     impl, backend, _ = resolved_attention if resolved_attention is not None else attention.effective_attention()
-    if backend is None or backend.get_name() != "RAINFUSION_ATTN":
-        return None
-    config = impl.rainfusion.parallel
-    if config is None:
+    if backend is None or backend.get_name() != "RAINFUSION_ATTN" or impl.rainfusion.parallel is None:
         return None
     precision = impl.rainfusion.precision
-    sparse_type = impl.rainfusion.sparse_type
-    backend = impl.rainfusion.bsa_backend
     allowed_dtypes = (torch.bfloat16, torch.float16) if precision == "fp16" else (torch.bfloat16,)
     if (
         attention.causal
@@ -81,12 +67,8 @@ def try_distributed_sparse_attention(
         or metadata.attn_mask is not None
     ):
         return None
-    if any(
-        t is not None
-        for t in (metadata.joint_query, metadata.joint_key, metadata.joint_value, metadata.joint_attn_mask)
-    ):
-        return None
-    if any(
+    joint = (metadata.joint_query, metadata.joint_key, metadata.joint_value, metadata.joint_attn_mask)
+    if any(t is not None for t in joint) or any(
         metadata.extra.get(name) is not None
         for name in (
             REFERENCE_ISOLATION,
@@ -125,6 +107,27 @@ def try_distributed_sparse_attention(
             raise ValueError("MindIE CP x Ulysses requires D128 and one complete sequence world")
     if precision == "mxfp8" and query.shape[-1] != 128:
         raise ValueError("native MXFP8 BSA requires head_dim=128")
+    return impl, coordinator, group, cp_group, plan, pre_rearranged
+
+
+def try_distributed_sparse_attention(
+    attention: Attention,
+    query: torch.Tensor,
+    key: torch.Tensor,
+    value: torch.Tensor,
+    metadata: AttentionMetadata,
+    *,
+    resolved_attention: tuple[AttentionImpl | torch.nn.Module, type[AttentionBackend] | None, object] | None = None,
+) -> torch.Tensor | None:
+    """Execute a validated request with the complete MindIE-SD executor."""
+    prepared = _validate_mindiesd_execution(attention, query, key, value, metadata, resolved_attention)
+    if prepared is None:
+        return None
+    impl, coordinator, group, cp_group, plan, pre_rearranged = prepared
+    config = impl.rainfusion.parallel
+    precision = impl.rainfusion.precision
+    sparse_type = impl.rainfusion.sparse_type
+    backend = impl.rainfusion.bsa_backend
     spans = plan.video_spans or [{"start": plan.prefix_len, "latent_shape": list(plan.latent_shape)}]
     resource = coordinator.resources.get_or_create(
         ("mindiesd", group, cp_group, query.device, sparse_type, precision, backend),

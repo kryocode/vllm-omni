@@ -247,9 +247,8 @@ class RainFusionAttentionImpl(AttentionImpl):
     def _validate_parallel_config(self) -> None:
         config = get_current_diffusion_config_or_none()
         parallel_config = getattr(config, "parallel_config", None)
-        if getattr(parallel_config, "allgather_degree", 1) > 1:
-            if self.rainfusion.parallel is None:
-                raise ValueError("RAINFUSION_ATTN with AllGather-KV requires block_sparse.parallel")
+        if getattr(parallel_config, "allgather_degree", 1) > 1 and self.rainfusion.parallel is None:
+            raise ValueError("RAINFUSION_ATTN with AllGather-KV requires block_sparse.parallel")
         ring_degree = getattr(parallel_config, "ring_degree", 1)
         if ring_degree > 1:
             # Ring gives each rank a slice of the sequence, so block selection
@@ -700,7 +699,7 @@ class RainFusionAttentionImpl(AttentionImpl):
             "inner_precise": 4 if precision in ("mix", "fp8", "mxfp4", "mxfp8") else _INNER_PRECISE,
             "block_size": _BLOCK_SIZE,
             "sparsity": self.rainfusion.sparsity,
-            "precision": "bf16" if precision == "fp16" else precision,
+            "precision": "bf16" if precision == "fp16" else precision,  # Legacy SDK tag; QKV stay FP16.
         }
         if common_kwargs["sparse_type"] == "rf_v3" and self.rainfusion.bsa_backend is not None:
             common_kwargs["bsa_backend"] = self.rainfusion.bsa_backend

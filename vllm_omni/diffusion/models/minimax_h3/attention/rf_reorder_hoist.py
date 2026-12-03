@@ -81,7 +81,6 @@ def maybe_hoist_branch(branch, model) -> bool:
     if plan is None:
         return False
     from mindiesd import build_rf_attention_plan
-
     spans = plan.video_spans or [{"start": plan.prefix_len, "latent_shape": plan.latent_shape}]
     sdk_plan = build_rf_attention_plan(
         video_spans=spans,
