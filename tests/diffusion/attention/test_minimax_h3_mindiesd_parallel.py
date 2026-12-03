@@ -266,7 +266,7 @@ def test_rf_hoist_preserves_modalities_and_declines_an_unresolved_plan(adapter, 
     assert torch.equal(branch.static_kwargs["img_position_ids"][0], torch.arange(48).reshape(16, 3)[padded])
     adapter.metadata.video_layout = layout
     q = torch.zeros((1, 8, 4, 128), dtype=torch.bfloat16)
-    assert run(adapter, query=q) is None  # No denoise context exists when hoisting runs.
+    assert run(adapter, query=q) is None
     ctx = SimpleNamespace(denoise_step_idx=0, total_denoise_steps=3)
     monkeypatch.setattr(rainfusion_attn, "is_forward_context_available", lambda: True)
     monkeypatch.setattr(rainfusion_attn, "get_forward_context", lambda: ctx)
@@ -354,8 +354,6 @@ def test_cp_rejects_disabled_rf_hoisting_at_config_build():
 
 
 def test_cp_hoisting_check_skips_shared_block_sparse_adapter_specs():
-    # A shared block-sparse adapter spec carries no MindIE-SD parallel config, so the CP x Ulysses
-    # hoisting check must skip it instead of failing on a missing ``block_sparse`` attribute.
     from vllm_omni.diffusion.data import BlockSparseAttentionSpec
 
     adapter = BlockSparseAttentionSpec(name="block_sparse")
