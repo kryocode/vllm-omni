@@ -108,15 +108,12 @@ class AdaLNWeightCache:
         if free < size + reserve:
             return self._fallback("insufficient_free_memory", len(tensors), size)
 
-        # Allocate/copy everything before changing a model tensor. Quantized
-        # plain tensors (INT8, FP8 and E8M0 scales) are copied without conversion.
         prepared: list[tuple[torch.Tensor, torch.Tensor, torch.Tensor]] = []
         fresh = None
         try:
             for _, target in tensors:
                 original = target.detach()
-                # Prefer the platform's device-copy allocation for dense weights.
-                # Preserve explicit strides when that copy normalizes a layout.
+
                 fresh = original.to(device=self.device, copy=True) if original.is_contiguous() else None
                 if fresh is None or fresh.stride() != target.stride():
                     fresh = None

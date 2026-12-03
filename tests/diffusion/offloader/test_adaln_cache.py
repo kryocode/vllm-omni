@@ -187,7 +187,7 @@ def test_overlapping_prefetch_budget_falls_back_without_cache(monkeypatch):
     blocks.append(Block())
     for block in blocks:
         block.weight = nn.Parameter(torch.ones(16), requires_grad=False)
-    # Ordinary LO needs 184 bytes; cache + two streamed blocks needs 212.
+
     monkeypatch.setattr(adaln_cache.current_omni_platform, "get_free_memory", lambda _: 200)
     backend = LayerWiseOffloadBackend(
         OffloadConfig(
@@ -266,7 +266,6 @@ def test_cache_requires_ordinary_dit_layer_offload(kwargs):
     ],
 )
 def test_default_binding_policy_is_independent_of_sparse_sdk_pr(monkeypatch, case, expected):
-    # Inspect only the normalized policy; model loading and offload admission are separate contracts.
     config = object.__new__(OmniDiffusionConfig)
     config.enable_layerwise_offload = case != "offload_off"
     config.enable_adaln_cache = case != "cache_off"
@@ -280,7 +279,6 @@ def test_default_binding_policy_is_independent_of_sparse_sdk_pr(monkeypatch, cas
         monkeypatch.delattr(sparse, "parallel", raising=False)
         monkeypatch.delattr(BlockSparseSpec, "parallel", raising=False)
     else:
-        # Only presence matters here; parsing the SDK extension is covered by its own PR.
         object.__setattr__(sparse, "parallel", {})
     spec = AttentionSpec(backend="RAINFUSION_ATTN", block_sparse=sparse)
     config.diffusion_attention_config = (

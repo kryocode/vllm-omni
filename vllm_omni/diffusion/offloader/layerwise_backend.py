@@ -77,8 +77,7 @@ class LayerwiseOffloadHook(ModelHook):
         self.device = device
         self.copy_stream = stream or current_omni_platform.current_stream()
         self.pin_memory = pin_memory
-        # Caller-owned static weights already placed on device are never
-        # included in host masters or storage mutations by this offloader.
+
         self.resident_tensor_ids = resident_tensor_ids or frozenset()
 
         # Per-block synchronization primitive: set after H2D copy completes.
@@ -300,8 +299,7 @@ def _install_layerwise_hook_group(
     hooks: list[LayerwiseOffloadHook] = []
     hooked_blocks: list[nn.Module] = []
     resident_tensor_ids = resident_tensor_ids or frozenset()
-    # Capture filtered probes before any hook can clear the next block. A
-    # resident probe would hide an offloaded block from synchronous recovery.
+
     probes = {
         id(block): materialization_probe(
             _streamed_tensors(block.named_parameters(), resident_tensor_ids),
@@ -493,12 +491,11 @@ class LayerWiseOffloadBackend(OffloadBackend):
         streamable_dits: Iterable[tuple[ResolvedComponent, BlockStack]] = iter_streamable_dits(resolved, self.device)
         if self.config.enable_adaln_cache:
             streamable_dits = list(streamable_dits)
-            # Place mandatory resident weights before measuring free memory.
+
             for component, stack in streamable_dits:
                 move_non_block_state_to_device(component.module, (stack.blocks,), self.device)
 
             def streamed_peak_bytes(resident_ids: frozenset[int]) -> int:
-                # Each ring retains the current block while allocating its successor.
                 peak = 0
                 for _, stack in streamable_dits:
                     block_bytes = [
