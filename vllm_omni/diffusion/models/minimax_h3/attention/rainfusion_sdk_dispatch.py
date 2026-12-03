@@ -23,24 +23,21 @@ def supports_mindiesd_ulysses(strategy) -> bool:
     """One topology contract for request reorder and per-layer SDK admission."""
     if strategy.name not in ("ulysses", "ulysses_allgather_kv"):
         return False
-    ulysses = strategy._ulysses if strategy.name == "ulysses_allgather_kv" else strategy
+    hybrid = strategy.name == "ulysses_allgather_kv"
+    ulysses = strategy._ulysses if hybrid else strategy
     coordinator = ulysses._sp_group
-    if strategy.name == "ulysses_allgather_kv" and (
-        strategy._sp_group is not coordinator or coordinator.ulysses_group is not ulysses._ulysses_pg
-    ):
+    if hybrid and (strategy._sp_group is not coordinator or coordinator.ulysses_group is not ulysses._ulysses_pg):
         return False
     return (
         get_ulysses_mode(default="strict") == "strict"
         and ulysses._ulysses_pg is not None
         and coordinator.ring_world_size == 1
         and (
-            (strategy.name == "ulysses" and coordinator.allgather_world_size == 1)
-            or (
-                strategy.name == "ulysses_allgather_kv"
-                and coordinator.allgather_world_size in (2, 4)
-                and coordinator.ulysses_world_size in (4, 8)
-                and coordinator.allgather_group is not None
-            )
+            coordinator.allgather_world_size > 1
+            and coordinator.ulysses_world_size > 1
+            and coordinator.allgather_group is not None
+            if hybrid
+            else coordinator.allgather_world_size == 1
         )
         and ulysses._scatter_idx == 2
         and ulysses._gather_idx == 1
@@ -124,8 +121,8 @@ def try_distributed_sparse_attention(
     if cp_group is not None:
         if not pre_rearranged:
             raise ValueError("CP x Ulysses requires globally pre_rearranged=True input shards")
-        if query.shape[-1] != 128 or dist.get_world_size() != world * cp_size or world * cp_size not in (8, 16, 32):
-            raise ValueError("MindIE CP x Ulysses requires D128 and one complete 8/16/32-rank sequence world")
+        if query.shape[-1] != 128 or dist.get_world_size() != world * cp_size:
+            raise ValueError("MindIE CP x Ulysses requires D128 and one complete sequence world")
     if precision == "mxfp8" and query.shape[-1] != 128:
         raise ValueError("native MXFP8 BSA requires head_dim=128")
     spans = plan.video_spans or [{"start": plan.prefix_len, "latent_shape": list(plan.latent_shape)}]

@@ -250,13 +250,6 @@ class RainFusionAttentionImpl(AttentionImpl):
         if getattr(parallel_config, "allgather_degree", 1) > 1:
             if self.rainfusion.parallel is None:
                 raise ValueError("RAINFUSION_ATTN with AllGather-KV requires block_sparse.parallel")
-            if getattr(parallel_config, "ulysses_degree", 1) not in (4, 8) or getattr(
-                parallel_config, "allgather_degree", 1
-            ) not in (
-                2,
-                4,
-            ):
-                raise ValueError("MindIE CP x Ulysses requires Ulysses degree 4 or 8 and CP degree 2 or 4")
         ring_degree = getattr(parallel_config, "ring_degree", 1)
         if ring_degree > 1:
             # Ring gives each rank a slice of the sequence, so block selection

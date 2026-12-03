@@ -362,3 +362,32 @@ def test_cp_hoisting_check_skips_shared_block_sparse_adapter_specs():
         diffusion_attention_config={"per_role": {"self": adapter}},
     )
     assert config.diffusion_attention_config.per_role["self"] is adapter
+
+
+@pytest.mark.parametrize("ulysses_size,cp_size", [(2, 2), (4, 3), (4, 8)])
+def test_cp_degree_capability_is_owned_by_sdk(adapter, monkeypatch, ulysses_size, cp_size):
+    use_cp(adapter, ulysses_size)
+    coordinator = adapter.coordinator
+    coordinator.allgather_world_size = cp_size
+    monkeypatch.setattr(
+        adapter.module.dist,
+        "get_world_size",
+        lambda group=None: ulysses_size * cp_size
+        if group is None
+        else (cp_size if group is coordinator.allgather_group else ulysses_size),
+    )
+    config = SimpleNamespace(parallel_config=SimpleNamespace(ulysses_degree=ulysses_size, allgather_degree=cp_size))
+    monkeypatch.setattr(rainfusion_attn, "get_current_diffusion_config_or_none", lambda: config)
+    rainfusion_attn.RainFusionAttentionImpl._validate_parallel_config(adapter.impl)
+    adapter.metadata.video_layout = VideoTokenLayout(pre_rearranged=True)
+    q = torch.zeros((1, 32, 56, 128), dtype=torch.bfloat16)
+    assert torch.equal(run(adapter, query=q), q + 1)
+
+    def unsupported(*args, **kwargs):
+        raise ValueError("SDK topology unsupported")
+
+    monkeypatch.setattr(adapter.library, "distributed_sparse_attention", unsupported)
+    with pytest.raises(ValueError, match="SDK topology unsupported"):
+        run(adapter, query=q)
+    with pytest.raises(RuntimeError, match="closed or failed"):
+        run(adapter, query=q)

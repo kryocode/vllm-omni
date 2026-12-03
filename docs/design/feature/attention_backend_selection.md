@@ -158,14 +158,9 @@ missing-kernel errors remain startup failures, not runtime fallbacks.
 Use a new backend for a new provider/capability contract. `custom_attention`
 instead owns communication and requires `skip_sequence_parallel=True`.
 
-## MiniMax-H3 MindIE-SD
+## MindIE-SD benchmarking
 
-The SP coordinator drains owned SDK state before teardown. H3 relabels tokens before sharding; sparse gates remain active and SD owns both A2A directions.
-Reference isolation declines delegation before allocation and rejects hoisting; other incompatible reordered calls raise. See the [configuration contract](../../user_guide/diffusion/parallelism/mindiesd.md).
-
-### MindIE-SD benchmarking
-
-Record hot synchronized DiT/E2E samples, inputs, topology, revisions and SDK path evidence; CPU tests do not qualify NPU numerics or performance.
+H3 relabels tokens before sharding; SD owns both A2A directions and the SP coordinator drains its state before teardown. Reference isolation declines delegation before allocation and rejects hoisting; incompatible reordered calls raise. See the [configuration contract](../../user_guide/diffusion/parallelism/mindiesd.md). Record hot synchronized DiT/E2E samples, inputs, topology, revisions and SDK path evidence; CPU tests do not qualify NPU numerics or performance.
 
 ## Adding or changing a backend
 

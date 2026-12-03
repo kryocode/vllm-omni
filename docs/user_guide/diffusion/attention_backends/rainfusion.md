@@ -81,10 +81,7 @@ Protected video tails require a compatible MindIE-SD release.
 For common configuration and selector behavior, see the
 [attention backend overview](../attention_backends.md) and the
 [backend selection design](../../../design/feature/attention_backend_selection.md).
-
-## MiniMax-H3 distributed sparse attention
-
-`block_sparse.parallel` selects the [MindIE-SD executor](../parallelism/mindiesd.md).
+For MiniMax-H3, `block_sparse.parallel` selects the [MindIE-SD executor](../parallelism/mindiesd.md).
 
 ## Wan2.2 T2V quantization on Ascend
 
