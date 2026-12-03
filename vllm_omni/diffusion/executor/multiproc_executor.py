@@ -380,7 +380,7 @@ class MultiprocDiffusionExecutor(AsyncOutputFutureMixin, DiffusionExecutor):
                 process = mp_context.Process(
                     target=WorkerProc.worker_main,
                     args=(
-                        i,  # rank
+                        i,
                         od_config,
                         writer,
                         broadcast_handle,
@@ -392,13 +392,11 @@ class MultiprocDiffusionExecutor(AsyncOutputFutureMixin, DiffusionExecutor):
                     name=f"DiffusionWorker-{i}",
                     daemon=True,
                 )
-                # Spawn inherits the launching thread's CPU allowance before the
-                # child interpreter imports its main module, Torch or the worker.
+
                 with npu_worker_start_affinity(od_config, i, is_npu=current_omni_platform.is_npu()):
                     process.start()
                     processes.append(process)
 
-            # Wait for all workers to be ready
             result_handles: list[Handle] = []
             for writer in scheduler_pipe_writers:
                 writer.close()

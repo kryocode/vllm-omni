@@ -116,8 +116,7 @@ def test_h3_enables_multimodal_prefix_output_replay():
     runner = MRv2PrefixCacheMixin()
     runner._snapshot_prefix_cache_model_policy(MiniMaxH3Encoder)
     assert not runner._omni_cache_policy.native_kv_cache_only
-    # The named hidden_states.output payload is cached; duplicating it as
-    # generic "hidden" would waste storage and add the payload twice.
+
     assert not runner._omni_cache_policy.needs_full_hidden_states
 
 

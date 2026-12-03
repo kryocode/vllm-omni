@@ -188,8 +188,6 @@ def register_omni_models_to_vllm():
     try:
         from vllm.v1.worker.gpu.spec_decode.speculator_config import register_speculative_method
     except ImportError:
-        # The vLLM 0.33 runtime (Ascend A5 image) predates the speculator registry, so Higgs
-        # Audio v3 speculative decoding is unavailable there; no other model registers a method.
         register_speculative_method = None
     if register_speculative_method is not None:
         from vllm_omni.model_executor.models.higgs_audio_v3.spec_config import (

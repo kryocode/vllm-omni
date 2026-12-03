@@ -23,7 +23,6 @@ logger = init_logger(__name__)
 
 
 class _PcieInfo(ctypes.Structure):
-    # dcmi_interface_api.h: dcmi_pcie_info_all (64 bytes).
     _fields_ = [
         ("vendor", ctypes.c_uint),
         ("subvendor", ctypes.c_uint),
@@ -63,7 +62,6 @@ def _npu_affinity(index: int) -> tuple[int, int, set[int]]:
     lib.dcmi_init.restype = ctypes.c_int
     use_v2 = lib.dcmi_init() != 0
     if use_v2:
-        # Ascend 950 rejects the legacy DCMI API; use its device-id API.
         initialize = getattr(lib, "dcmiv2_init", None)
         if initialize is None or initialize() != 0:
             raise RuntimeError("DCMI initialization failed")
@@ -193,9 +191,7 @@ def maybe_bind_npu_offload_cpu(od_config: OmniDiffusionConfig, device: torch.dev
         target = before & local_cpus
         if not target:
             raise RuntimeError("no allowed CPUs on the NPU NUMA node")
-        # The loader may run after OpenMP and backend thread pools were created.
-        # Binding only its calling thread leaves those pools free to first-touch
-        # weight buffers on another socket. Preserve each thread's own limits.
+
         for tid in _worker_threads():
             try:
                 allowed = set(os.sched_getaffinity(tid))
