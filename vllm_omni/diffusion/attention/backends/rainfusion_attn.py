@@ -649,6 +649,7 @@ class RainFusionAttentionImpl(AttentionImpl):
         plan: RainFusionPlan,
         attn_metadata: AttentionMetadata | None = None,
     ) -> torch.Tensor:
+        """Use the legacy unquantized SDK selector with the requested floating QKV dtype."""
         try:
             from mindiesd import sparse_attention
         except ImportError:
@@ -699,7 +700,7 @@ class RainFusionAttentionImpl(AttentionImpl):
             "inner_precise": 4 if precision in ("mix", "fp8", "mxfp4", "mxfp8") else _INNER_PRECISE,
             "block_size": _BLOCK_SIZE,
             "sparsity": self.rainfusion.sparsity,
-            "precision": "bf16" if precision == "fp16" else precision,  # Legacy SDK tag; QKV stay FP16.
+            "precision": "bf16" if precision == "fp16" else precision,
         }
         if common_kwargs["sparse_type"] == "rf_v3" and self.rainfusion.bsa_backend is not None:
             common_kwargs["bsa_backend"] = self.rainfusion.bsa_backend

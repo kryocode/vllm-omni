@@ -16,7 +16,12 @@ from vllm_omni.platforms import current_omni_platform
 
 if TYPE_CHECKING:
     from vllm_omni.diffusion.attention.backends.abstract import AttentionBackend, AttentionImpl, AttentionMetadata
+    from vllm_omni.diffusion.attention.backends.rainfusion_attn import RainFusionAttentionImpl as RFImpl
+    from vllm_omni.diffusion.attention.backends.rainfusion_attn import RainFusionPlan as RFPlan
     from vllm_omni.diffusion.attention.layer import Attention
+    from vllm_omni.diffusion.distributed.group_coordinator import SequenceParallelGroupCoordinator as Coordinator
+
+    _MindIECall = tuple[RFImpl, Coordinator, dist.ProcessGroup, dist.ProcessGroup | None, RFPlan, bool]
 
 
 def supports_mindiesd_ulysses(strategy) -> bool:
@@ -45,14 +50,13 @@ def supports_mindiesd_ulysses(strategy) -> bool:
     )
 
 
-def _validate_mindiesd_execution(attention, query, key, value, metadata, resolved_attention):
+def _validate_mindiesd_parameters(attention, query, key, value, metadata, resolved) -> _MindIECall | None:
     if not current_omni_platform.is_npu():
         return None
-    impl, backend, _ = resolved_attention if resolved_attention is not None else attention.effective_attention()
+    impl, backend, _ = resolved if resolved is not None else attention.effective_attention()
     if backend is None or backend.get_name() != "RAINFUSION_ATTN" or impl.rainfusion.parallel is None:
         return None
     precision = impl.rainfusion.precision
-    allowed_dtypes = (torch.bfloat16, torch.float16) if precision == "fp16" else (torch.bfloat16,)
     if (
         attention.causal
         or attention.qkv_layout != "BSND"
@@ -61,7 +65,7 @@ def _validate_mindiesd_execution(attention, query, key, value, metadata, resolve
         or attention.paged_kv_cache_role is not None
         or query.ndim != 4
         or query.shape[0] != 1
-        or query.dtype not in allowed_dtypes
+        or query.dtype not in ((torch.bfloat16, torch.float16) if precision == "fp16" else (torch.bfloat16,))
         or any(t.shape != query.shape or t.dtype != query.dtype or t.device != query.device for t in (key, value))
         or metadata.full_attn_spans is not None
         or metadata.attn_mask is not None
@@ -84,9 +88,8 @@ def _validate_mindiesd_execution(attention, query, key, value, metadata, resolve
         return None
     ulysses = strategy._ulysses if strategy.name == "ulysses_allgather_kv" else strategy
     coordinator = ulysses._sp_group
-    group = ulysses._ulysses_pg
     cp_group = coordinator.allgather_group if coordinator.allgather_world_size > 1 else None
-    world = dist.get_world_size(group)
+    world = dist.get_world_size(ulysses._ulysses_pg)
     if world <= 1 or query.shape[2] % world:
         return None
     effective_metadata = attention._with_kv_cache_dtype(metadata)
@@ -94,8 +97,7 @@ def _validate_mindiesd_execution(attention, query, key, value, metadata, resolve
     cp_size = dist.get_world_size(cp_group) if cp_group is not None else 1
     if plan is None or not 0 < plan.used_len <= world * cp_size * query.shape[1]:
         return None
-    cache_precision = effective_metadata.extra.get("kv_cache_dtype", "float")
-    if cache_precision not in ("float", "bf16", precision):
+    if effective_metadata.extra.get("kv_cache_dtype", "float") not in ("float", "bf16", precision):
         raise ValueError(
             "MindIE parallel precision must be selected by block_sparse.precision without a conflicting KV dtype"
         )
@@ -107,7 +109,7 @@ def _validate_mindiesd_execution(attention, query, key, value, metadata, resolve
             raise ValueError("MindIE CP x Ulysses requires D128 and one complete sequence world")
     if precision == "mxfp8" and query.shape[-1] != 128:
         raise ValueError("native MXFP8 BSA requires head_dim=128")
-    return impl, coordinator, group, cp_group, plan, pre_rearranged
+    return impl, coordinator, ulysses._ulysses_pg, cp_group, plan, pre_rearranged
 
 
 def try_distributed_sparse_attention(
@@ -120,37 +122,34 @@ def try_distributed_sparse_attention(
     resolved_attention: tuple[AttentionImpl | torch.nn.Module, type[AttentionBackend] | None, object] | None = None,
 ) -> torch.Tensor | None:
     """Execute a validated request with the complete MindIE-SD executor."""
-    prepared = _validate_mindiesd_execution(attention, query, key, value, metadata, resolved_attention)
+    prepared = _validate_mindiesd_parameters(attention, query, key, value, metadata, resolved_attention)
     if prepared is None:
         return None
     impl, coordinator, group, cp_group, plan, pre_rearranged = prepared
-    config = impl.rainfusion.parallel
-    precision = impl.rainfusion.precision
-    sparse_type = impl.rainfusion.sparse_type
-    backend = impl.rainfusion.bsa_backend
+    rf = impl.rainfusion
     spans = plan.video_spans or [{"start": plan.prefix_len, "latent_shape": list(plan.latent_shape)}]
     resource = coordinator.resources.get_or_create(
-        ("mindiesd", group, cp_group, query.device, sparse_type, precision, backend),
+        ("mindiesd", group, cp_group, query.device, rf.sparse_type, rf.precision, rf.bsa_backend),
         lambda: MindIEParallelResource(
             group,
             query.device,
-            config,
+            rf.parallel,
             cp_group=cp_group,
-            precision=precision,
-            sparse_type=sparse_type,
-            bsa_backend=backend,
+            precision=rf.precision,
+            sparse_type=rf.sparse_type,
+            bsa_backend=rf.bsa_backend,
         ),
     )
-    if resource.config != config:
+    if resource.config != rf.parallel:
         raise RuntimeError("MindIE parallel configuration must agree across layers sharing a communicator/device")
     tensors = (query, key, value)
-    if precision == "fp16" and query.dtype != torch.float16:
+    if rf.precision == "fp16" and query.dtype != torch.float16:
         tensors = (query.to(torch.float16), key.to(torch.float16), value.to(torch.float16))
     return resource.execute(
         *tensors,
         spans,
         used_len=plan.used_len,
         scale=impl.softmax_scale,
-        sparsity=impl.rainfusion.sparsity,
+        sparsity=rf.sparsity,
         pre_rearranged=pre_rearranged,
     ).to(query.dtype)
