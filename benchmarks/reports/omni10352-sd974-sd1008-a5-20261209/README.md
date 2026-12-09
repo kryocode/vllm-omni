@@ -65,3 +65,7 @@ Original default-mode failures and failed V2 bandwidth data remain archived and 
 Raw videos, tensors, profiling files, logs, weights and credentials are not included. The verification file identifies retained local archives; these paths require access to the experiment server and are not independently downloadable GitHub assets.
 
 This result document was prepared with AI assistance and checked against the accepted experiment records.
+
+The test server inventory, pinned software and image, validation procedure
+and archived HTTP end-to-end times are available in the
+[test environment and validation record](environment-and-validation.md).
