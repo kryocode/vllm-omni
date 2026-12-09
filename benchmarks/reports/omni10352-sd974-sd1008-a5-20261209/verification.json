@@ -1,0 +1,1322 @@
+{
+  "primary": {
+    "stages": 23,
+    "warmups": 46,
+    "formal": 69,
+    "complete_requests": 115,
+    "jobs": [
+      "npuq-16bcf3217953486684c5b3d327a807f8",
+      "npuq-25fc3d3fe1da487c85b82c0e504463d6"
+    ],
+    "state": "succeeded; engine/guardian drained"
+  },
+  "bandwidth": {
+    "configurations": 13,
+    "warmups": 26,
+    "formal": 39,
+    "complete_requests": 65,
+    "jobs": {
+      "u8": "npuq-11f49abc83f2473fbbb4f9d70594bcaf",
+      "cp16": "npuq-19fb41b8011a425ca8e39cfa0a46d976"
+    },
+    "state": "succeeded; engine/guardian drained",
+    "rows": [
+      {
+        "arm": "mxfp8_row3",
+        "window": "u8",
+        "job": "npuq-11f49abc83f2473fbbb4f9d70594bcaf",
+        "rank_count": 8,
+        "formal": 3,
+        "warmups": 2,
+        "median_rank_GB_s": 28.09674797902269,
+        "min_rank_GB_s": 26.942251829250456,
+        "max_rank_GB_s": 49.50070997634156,
+        "video_sha256": "0435a1c4bbbbf47382db45bc253cd39f4eb2a7a599b1531793aa3875221ce6bd",
+        "rank_results": [
+          {
+            "calls": 17400,
+            "off_rank_send_bytes": 247665600000,
+            "summed_device_interval_ms": 8890.773609399796,
+            "effective_send_GB_s": 27.856473562452972,
+            "rank": 0,
+            "group_name": "61"
+          },
+          {
+            "calls": 17400,
+            "off_rank_send_bytes": 247665600000,
+            "summed_device_interval_ms": 7890.65764605999,
+            "effective_send_GB_s": 31.387193705415143,
+            "rank": 1,
+            "group_name": "61"
+          },
+          {
+            "calls": 17400,
+            "off_rank_send_bytes": 247665600000,
+            "summed_device_interval_ms": 8881.560542874038,
+            "effective_send_GB_s": 27.885369784334813,
+            "rank": 2,
+            "group_name": "61"
+          },
+          {
+            "calls": 17400,
+            "off_rank_send_bytes": 247665600000,
+            "summed_device_interval_ms": 8899.888030476868,
+            "effective_send_GB_s": 27.827945604696527,
+            "rank": 3,
+            "group_name": "61"
+          },
+          {
+            "calls": 17400,
+            "off_rank_send_bytes": 247665600000,
+            "summed_device_interval_ms": 8748.92242885381,
+            "effective_send_GB_s": 28.30812617371057,
+            "rank": 4,
+            "group_name": "61"
+          },
+          {
+            "calls": 17400,
+            "off_rank_send_bytes": 247665600000,
+            "summed_device_interval_ms": 9192.461029969156,
+            "effective_send_GB_s": 26.942251829250456,
+            "rank": 5,
+            "group_name": "61"
+          },
+          {
+            "calls": 17400,
+            "off_rank_send_bytes": 247665600000,
+            "summed_device_interval_ms": 5003.273692809045,
+            "effective_send_GB_s": 49.50070997634156,
+            "rank": 6,
+            "group_name": "61"
+          },
+          {
+            "calls": 17400,
+            "off_rank_send_bytes": 247665600000,
+            "summed_device_interval_ms": 5420.021597072482,
+            "effective_send_GB_s": 45.694578068429045,
+            "rank": 7,
+            "group_name": "61"
+          }
+        ]
+      },
+      {
+        "arm": "native_mix_row1",
+        "window": "u8",
+        "job": "npuq-11f49abc83f2473fbbb4f9d70594bcaf",
+        "rank_count": 8,
+        "formal": 3,
+        "warmups": 2,
+        "median_rank_GB_s": 143.35614253663755,
+        "min_rank_GB_s": 132.73597332556403,
+        "max_rank_GB_s": 174.10967198818472,
+        "video_sha256": "27f4c862032eab24676c31abbd755425b2bb91caac249f639ee7c78772c5070e",
+        "rank_results": [
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2865.1365114450455,
+            "effective_send_GB_s": 135.7577031482608,
+            "rank": 0,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2666.929437994957,
+            "effective_send_GB_s": 145.84726032062926,
+            "rank": 1,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2761.2512367367744,
+            "effective_send_GB_s": 140.8652522541466,
+            "rank": 2,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2666.9335980415344,
+            "effective_send_GB_s": 145.84703281912846,
+            "rank": 3,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2865.6615645885468,
+            "effective_send_GB_s": 135.73282930772314,
+            "rank": 4,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2930.3612446188927,
+            "effective_send_GB_s": 132.73597332556403,
+            "rank": 5,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2234.019210755825,
+            "effective_send_GB_s": 174.10967198818472,
+            "rank": 6,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2393.740641593933,
+            "effective_send_GB_s": 162.49227056653817,
+            "rank": 7,
+            "group_name": "61"
+          }
+        ]
+      },
+      {
+        "arm": "mix_row5_C1",
+        "window": "u8",
+        "job": "npuq-11f49abc83f2473fbbb4f9d70594bcaf",
+        "rank_count": 8,
+        "formal": 3,
+        "warmups": 2,
+        "median_rank_GB_s": 141.64883911249538,
+        "min_rank_GB_s": 137.19170066924687,
+        "max_rank_GB_s": 175.97886461119532,
+        "video_sha256": "27f4c862032eab24676c31abbd755425b2bb91caac249f639ee7c78772c5070e",
+        "rank_results": [
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2750.671144723892,
+            "effective_send_GB_s": 141.4070717781291,
+            "rank": 0,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2518.598758339882,
+            "effective_send_GB_s": 154.43680765426222,
+            "rank": 1,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2823.2086492180824,
+            "effective_send_GB_s": 137.7738595791451,
+            "rank": 2,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2816.2518025040627,
+            "effective_send_GB_s": 138.1141954899606,
+            "rank": 3,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2741.2974103093147,
+            "effective_send_GB_s": 141.89060644686165,
+            "rank": 4,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2835.188645541668,
+            "effective_send_GB_s": 137.19170066924687,
+            "rank": 5,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2210.290155351162,
+            "effective_send_GB_s": 175.97886461119532,
+            "rank": 6,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2266.2366760373116,
+            "effective_send_GB_s": 171.63447936079385,
+            "rank": 7,
+            "group_name": "61"
+          }
+        ]
+      },
+      {
+        "arm": "mix_row2",
+        "window": "u8",
+        "job": "npuq-11f49abc83f2473fbbb4f9d70594bcaf",
+        "rank_count": 8,
+        "formal": 3,
+        "warmups": 2,
+        "median_rank_GB_s": 137.16088622355093,
+        "min_rank_GB_s": 130.16642859030816,
+        "max_rank_GB_s": 156.2246229602684,
+        "video_sha256": "92e61cf01157ad3aa3ae1178e7d0920093f6bf059b7d59a3885009e884f85cbd",
+        "rank_results": [
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246775603200,
+            "summed_device_interval_ms": 1895.8467699587345,
+            "effective_send_GB_s": 130.16642859030816,
+            "rank": 0,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246775603200,
+            "summed_device_interval_ms": 1684.0536352694035,
+            "effective_send_GB_s": 146.53666488509583,
+            "rank": 1,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246775603200,
+            "summed_device_interval_ms": 1868.735776156187,
+            "effective_send_GB_s": 132.05483961333158,
+            "rank": 2,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246775603200,
+            "summed_device_interval_ms": 1735.0564810931683,
+            "effective_send_GB_s": 142.22914694080714,
+            "rank": 3,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246775603200,
+            "summed_device_interval_ms": 1806.9140378832817,
+            "effective_send_GB_s": 136.57296253511126,
+            "rank": 4,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246775603200,
+            "summed_device_interval_ms": 1895.6740897893906,
+            "effective_send_GB_s": 130.17828567114972,
+            "rank": 5,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246775603200,
+            "summed_device_interval_ms": 1791.4899109303951,
+            "effective_send_GB_s": 137.7488099119906,
+            "rank": 6,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246775603200,
+            "summed_device_interval_ms": 1579.6204114556313,
+            "effective_send_GB_s": 156.2246229602684,
+            "rank": 7,
+            "group_name": "61"
+          }
+        ]
+      },
+      {
+        "arm": "mix_row3",
+        "window": "u8",
+        "job": "npuq-11f49abc83f2473fbbb4f9d70594bcaf",
+        "rank_count": 8,
+        "formal": 3,
+        "warmups": 2,
+        "median_rank_GB_s": 33.45326034859697,
+        "min_rank_GB_s": 31.63638143163616,
+        "max_rank_GB_s": 59.691137406338086,
+        "video_sha256": "b0863adcd336c8e5021a898f5d2343c73a682a498eddbfd975b49f56a26d9940",
+        "rank_results": [
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 246625075200,
+            "summed_device_interval_ms": 7795.615808114409,
+            "effective_send_GB_s": 31.63638143163616,
+            "rank": 0,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 246625075200,
+            "summed_device_interval_ms": 6405.767006471753,
+            "effective_send_GB_s": 38.500475423291924,
+            "rank": 1,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 246625075200,
+            "summed_device_interval_ms": 7433.879059709609,
+            "effective_send_GB_s": 33.175825597791466,
+            "rank": 2,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 246625075200,
+            "summed_device_interval_ms": 7364.884206458926,
+            "effective_send_GB_s": 33.48661951585232,
+            "rank": 3,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 246625075200,
+            "summed_device_interval_ms": 7379.587206490338,
+            "effective_send_GB_s": 33.41990118134163,
+            "rank": 4,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 246625075200,
+            "summed_device_interval_ms": 7513.534700237215,
+            "effective_send_GB_s": 32.8241080981783,
+            "rank": 5,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 246625075200,
+            "summed_device_interval_ms": 4131.686644218862,
+            "effective_send_GB_s": 59.691137406338086,
+            "rank": 6,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 246625075200,
+            "summed_device_interval_ms": 4980.576358482242,
+            "effective_send_GB_s": 49.51737659437379,
+            "rank": 7,
+            "group_name": "61"
+          }
+        ]
+      },
+      {
+        "arm": "mix_row6",
+        "window": "u8",
+        "job": "npuq-11f49abc83f2473fbbb4f9d70594bcaf",
+        "rank_count": 8,
+        "formal": 3,
+        "warmups": 2,
+        "median_rank_GB_s": 41.214438097822445,
+        "min_rank_GB_s": 39.67177417403535,
+        "max_rank_GB_s": 83.27679178659544,
+        "video_sha256": "27f4c862032eab24676c31abbd755425b2bb91caac249f639ee7c78772c5070e",
+        "rank_results": [
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 9804.561557888985,
+            "effective_send_GB_s": 39.67177417403535,
+            "rank": 0,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 8071.940972164273,
+            "effective_send_GB_s": 48.18721461682217,
+            "rank": 1,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 9542.231590151787,
+            "effective_send_GB_s": 40.762409539654946,
+            "rank": 2,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 9452.58045911789,
+            "effective_send_GB_s": 41.14901255612247,
+            "rank": 3,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 9422.617172300816,
+            "effective_send_GB_s": 41.27986363952242,
+            "rank": 4,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 9573.634516268969,
+            "effective_send_GB_s": 40.62870285459643,
+            "rank": 5,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 4670.7413152605295,
+            "effective_send_GB_s": 83.27679178659544,
+            "rank": 6,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 5300.393516331911,
+            "effective_send_GB_s": 73.38405173153619,
+            "rank": 7,
+            "group_name": "61"
+          }
+        ]
+      },
+      {
+        "arm": "mxfp8_row5_C1",
+        "window": "u8",
+        "job": "npuq-11f49abc83f2473fbbb4f9d70594bcaf",
+        "rank_count": 8,
+        "formal": 3,
+        "warmups": 2,
+        "median_rank_GB_s": 131.04581651950195,
+        "min_rank_GB_s": 125.12963126361865,
+        "max_rank_GB_s": 171.1986693174911,
+        "video_sha256": "99856d6e7a4a0bd12613a7bab43ee4fad6a0fae81aaaf24cffb526ad90f0a552",
+        "rank_results": [
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 3035.3233389258385,
+            "effective_send_GB_s": 128.14593655042017,
+            "rank": 0,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2742.9524916410446,
+            "effective_send_GB_s": 141.80499049303316,
+            "rank": 1,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 3060.1714885234833,
+            "effective_send_GB_s": 127.10541009179627,
+            "rank": 2,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2948.9893067479134,
+            "effective_send_GB_s": 131.897511839045,
+            "rank": 3,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2987.572314441204,
+            "effective_send_GB_s": 130.19412119995894,
+            "rank": 4,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 3108.491154909134,
+            "effective_send_GB_s": 125.12963126361865,
+            "rank": 5,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2272.005696952343,
+            "effective_send_GB_s": 171.1986693174911,
+            "rank": 6,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 2388.7328113913536,
+            "effective_send_GB_s": 162.83292553487462,
+            "rank": 7,
+            "group_name": "61"
+          }
+        ]
+      },
+      {
+        "arm": "mxfp8_row2",
+        "window": "u8",
+        "job": "npuq-11f49abc83f2473fbbb4f9d70594bcaf",
+        "rank_count": 8,
+        "formal": 3,
+        "warmups": 2,
+        "median_rank_GB_s": 136.21610342200069,
+        "min_rank_GB_s": 128.45139626611788,
+        "max_rank_GB_s": 152.20016969039014,
+        "video_sha256": "e0dddc0c7410f6150211d1979830b16f839980d498ba0268269bdc1ca5479e9e",
+        "rank_results": [
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246141504000,
+            "summed_device_interval_ms": 1843.417144358158,
+            "effective_send_GB_s": 133.52458218874906,
+            "rank": 0,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246141504000,
+            "summed_device_interval_ms": 1617.2222705185413,
+            "effective_send_GB_s": 152.20016969039014,
+            "rank": 1,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246141504000,
+            "summed_device_interval_ms": 1901.2942035496235,
+            "effective_send_GB_s": 129.4599770727044,
+            "rank": 2,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246141504000,
+            "summed_device_interval_ms": 1784.568008840084,
+            "effective_send_GB_s": 137.92778015783475,
+            "rank": 3,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246141504000,
+            "summed_device_interval_ms": 1760.4995522797108,
+            "effective_send_GB_s": 139.81344311122703,
+            "rank": 4,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246141504000,
+            "summed_device_interval_ms": 1916.222876161337,
+            "effective_send_GB_s": 128.45139626611788,
+            "rank": 5,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246141504000,
+            "summed_device_interval_ms": 1646.5215089023113,
+            "effective_send_GB_s": 149.4918242301587,
+            "rank": 6,
+            "group_name": "61"
+          },
+          {
+            "calls": 2400,
+            "off_rank_send_bytes": 246141504000,
+            "summed_device_interval_ms": 1829.9881280064583,
+            "effective_send_GB_s": 134.50442668616665,
+            "rank": 7,
+            "group_name": "61"
+          }
+        ]
+      },
+      {
+        "arm": "mxfp8_row6",
+        "window": "u8",
+        "job": "npuq-11f49abc83f2473fbbb4f9d70594bcaf",
+        "rank_count": 8,
+        "formal": 3,
+        "warmups": 2,
+        "median_rank_GB_s": 49.36652887706329,
+        "min_rank_GB_s": 47.10822278119518,
+        "max_rank_GB_s": 94.15245250582207,
+        "video_sha256": "99856d6e7a4a0bd12613a7bab43ee4fad6a0fae81aaaf24cffb526ad90f0a552",
+        "rank_results": [
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 7921.000317752361,
+            "effective_send_GB_s": 49.105458451789495,
+            "rank": 0,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 7293.624449387193,
+            "effective_send_GB_s": 53.32936384360736,
+            "rank": 1,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 7837.6620563566685,
+            "effective_send_GB_s": 49.62759930233708,
+            "rank": 2,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 8045.49572108686,
+            "effective_send_GB_s": 48.34560423424787,
+            "rank": 3,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 8012.33183413744,
+            "effective_send_GB_s": 48.5457117917625,
+            "rank": 4,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 8256.825009226799,
+            "effective_send_GB_s": 47.10822278119518,
+            "rank": 5,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 4131.218482874334,
+            "effective_send_GB_s": 94.15245250582207,
+            "rank": 6,
+            "group_name": "61"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 388964352000,
+            "summed_device_interval_ms": 5497.347372457385,
+            "effective_send_GB_s": 70.75491607984887,
+            "rank": 7,
+            "group_name": "61"
+          }
+        ]
+      },
+      {
+        "arm": "mix_row4",
+        "window": "cp16",
+        "job": "npuq-19fb41b8011a425ca8e39cfa0a46d976",
+        "rank_count": 16,
+        "formal": 3,
+        "warmups": 2,
+        "median_rank_GB_s": 50.695195205853366,
+        "min_rank_GB_s": 37.48040003389735,
+        "max_rank_GB_s": 61.68277281082754,
+        "video_sha256": "92e61cf01157ad3aa3ae1178e7d0920093f6bf059b7d59a3885009e884f85cbd",
+        "rank_results": [
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 2357.5885970816016,
+            "effective_send_GB_s": 51.55749402184304,
+            "rank": 0,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 2140.472245797515,
+            "effective_send_GB_s": 56.787169391543024,
+            "rank": 1,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 2357.450506851077,
+            "effective_send_GB_s": 51.5605140581976,
+            "rank": 2,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 2350.419975616038,
+            "effective_send_GB_s": 51.71474088078313,
+            "rank": 3,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 2255.717230953276,
+            "effective_send_GB_s": 53.88590304318944,
+            "rank": 4,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 2439.1791127100587,
+            "effective_send_GB_s": 49.83289638986369,
+            "rank": 5,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 2306.0713014528155,
+            "effective_send_GB_s": 52.70928089839335,
+            "rank": 6,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 2269.266111522913,
+            "effective_send_GB_s": 53.564171862781855,
+            "rank": 7,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 3243.064638853073,
+            "effective_send_GB_s": 37.48040003389735,
+            "rank": 8,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 2720.155035831034,
+            "effective_send_GB_s": 44.68545299766888,
+            "rank": 9,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 2946.0375138521194,
+            "effective_send_GB_s": 41.259270945624976,
+            "rank": 10,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 2916.8413766548038,
+            "effective_send_GB_s": 41.672255808233864,
+            "rank": 11,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 2956.492157675326,
+            "effective_send_GB_s": 41.11337135951519,
+            "rank": 12,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 3015.1020759642124,
+            "effective_send_GB_s": 40.31417741010595,
+            "rank": 13,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 1970.5884554311633,
+            "effective_send_GB_s": 61.68277281082754,
+            "rank": 14,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 121551360000,
+            "summed_device_interval_ms": 2840.779966197908,
+            "effective_send_GB_s": 42.78802351689491,
+            "rank": 15,
+            "group_name": "118"
+          }
+        ]
+      },
+      {
+        "arm": "mix_row7",
+        "window": "cp16",
+        "job": "npuq-19fb41b8011a425ca8e39cfa0a46d976",
+        "rank_count": 16,
+        "formal": 3,
+        "warmups": 2,
+        "median_rank_GB_s": 67.13649049794276,
+        "min_rank_GB_s": 42.14539764590689,
+        "max_rank_GB_s": 74.90092327633083,
+        "video_sha256": "27f4c862032eab24676c31abbd755425b2bb91caac249f639ee7c78772c5070e",
+        "rank_results": [
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 2855.508387327194,
+            "effective_send_GB_s": 68.10772360645689,
+            "rank": 0,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 2596.5257501900196,
+            "effective_send_GB_s": 74.90092327633083,
+            "rank": 1,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 2781.3639580458403,
+            "effective_send_GB_s": 69.92331062513708,
+            "rank": 2,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 2702.4486649632454,
+            "effective_send_GB_s": 71.96516941151407,
+            "rank": 3,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 2671.256322018802,
+            "effective_send_GB_s": 72.80550892735748,
+            "rank": 4,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 2836.7676861211658,
+            "effective_send_GB_s": 68.55766757055945,
+            "rank": 5,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 2776.096321336925,
+            "effective_send_GB_s": 70.05598995439048,
+            "rank": 6,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 2811.4946632757783,
+            "effective_send_GB_s": 69.17394457131977,
+            "rank": 7,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 4614.5531152412295,
+            "effective_send_GB_s": 42.14539764590689,
+            "rank": 8,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 3518.409944474697,
+            "effective_send_GB_s": 55.27558728777878,
+            "rank": 9,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 4193.515797235072,
+            "effective_send_GB_s": 46.37687930691206,
+            "rank": 10,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 4158.801736228168,
+            "effective_send_GB_s": 46.76399317279932,
+            "rank": 11,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 4265.834856934845,
+            "effective_send_GB_s": 45.59064814331383,
+            "rank": 12,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 4167.258615389466,
+            "effective_send_GB_s": 46.669092069733225,
+            "rank": 13,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 2939.339823849499,
+            "effective_send_GB_s": 66.16525738942865,
+            "rank": 14,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 3674.70942234993,
+            "effective_send_GB_s": 52.92450467433997,
+            "rank": 15,
+            "group_name": "118"
+          }
+        ]
+      },
+      {
+        "arm": "mxfp8_row4",
+        "window": "cp16",
+        "job": "npuq-19fb41b8011a425ca8e39cfa0a46d976",
+        "rank_count": 16,
+        "formal": 3,
+        "warmups": 2,
+        "median_rank_GB_s": 41.18678688161376,
+        "min_rank_GB_s": 30.83314829384968,
+        "max_rank_GB_s": 49.30044371412795,
+        "video_sha256": "0435a1c4bbbbf47382db45bc253cd39f4eb2a7a599b1531793aa3875221ce6bd",
+        "rank_results": [
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 2612.334384828806,
+            "effective_send_GB_s": 47.111408368980754,
+            "rank": 0,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 2496.341670140624,
+            "effective_send_GB_s": 49.30044371412795,
+            "rank": 1,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 2631.1786322295666,
+            "effective_send_GB_s": 46.77400100946937,
+            "rank": 2,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 2627.2802118584514,
+            "effective_send_GB_s": 46.843405375836866,
+            "rank": 3,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 2587.2905286997557,
+            "effective_send_GB_s": 47.56742647755498,
+            "rank": 4,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 2775.009226694703,
+            "effective_send_GB_s": 44.349673080759025,
+            "rank": 5,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 2655.6267353370786,
+            "effective_send_GB_s": 46.34339245134111,
+            "rank": 6,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 2607.92361304909,
+            "effective_send_GB_s": 47.191087723658484,
+            "rank": 7,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 3991.5078028067946,
+            "effective_send_GB_s": 30.83314829384968,
+            "rank": 8,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 3236.6682478934526,
+            "effective_send_GB_s": 38.0239006824685,
+            "rank": 9,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 3314.665866278112,
+            "effective_send_GB_s": 37.12915779900028,
+            "rank": 10,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 3315.9253006502986,
+            "effective_send_GB_s": 37.11505563043418,
+            "rank": 11,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 3525.3649411052465,
+            "effective_send_GB_s": 34.91007429188757,
+            "rank": 12,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 3595.8081626072526,
+            "effective_send_GB_s": 34.22617293097297,
+            "rank": 13,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 3286.1321027055383,
+            "effective_send_GB_s": 37.45155342314857,
+            "rank": 14,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 123070752000,
+            "summed_device_interval_ms": 3769.4667823314667,
+            "effective_send_GB_s": 32.6493796355672,
+            "rank": 15,
+            "group_name": "118"
+          }
+        ]
+      },
+      {
+        "arm": "mxfp8_row7",
+        "window": "cp16",
+        "job": "npuq-19fb41b8011a425ca8e39cfa0a46d976",
+        "rank_count": 16,
+        "formal": 3,
+        "warmups": 2,
+        "median_rank_GB_s": 57.736379093013944,
+        "min_rank_GB_s": 40.92453797028689,
+        "max_rank_GB_s": 63.973092748480134,
+        "video_sha256": "99856d6e7a4a0bd12613a7bab43ee4fad6a0fae81aaaf24cffb526ad90f0a552",
+        "rank_results": [
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 3040.062120564282,
+            "effective_send_GB_s": 63.973092748480134,
+            "rank": 0,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 3060.0389577820897,
+            "effective_send_GB_s": 63.555457522985364,
+            "rank": 1,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 3350.378849580884,
+            "effective_send_GB_s": 58.04781630123076,
+            "rank": 2,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 3044.7141908556223,
+            "effective_send_GB_s": 63.8753471784315,
+            "rank": 3,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 3101.7284528911114,
+            "effective_send_GB_s": 62.70122576936862,
+            "rank": 4,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 3266.8992102369666,
+            "effective_send_GB_s": 59.531122169481655,
+            "rank": 5,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 3238.6484552025795,
+            "effective_send_GB_s": 60.05041259960863,
+            "rank": 6,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 3112.1477400287986,
+            "effective_send_GB_s": 62.49130576243155,
+            "rank": 7,
+            "group_name": "117"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 4752.214335106313,
+            "effective_send_GB_s": 40.92453797028689,
+            "rank": 8,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 3729.107422977686,
+            "effective_send_GB_s": 52.15247348511787,
+            "rank": 9,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 4016.4092189744115,
+            "effective_send_GB_s": 48.42190259927273,
+            "rank": 10,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 4009.891960993409,
+            "effective_send_GB_s": 48.50060248302028,
+            "rank": 11,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 4007.01304358989,
+            "effective_send_GB_s": 48.53544869566061,
+            "rank": 12,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 4302.6590035408735,
+            "effective_send_GB_s": 45.20046228156841,
+            "rank": 13,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 3386.7195963412523,
+            "effective_send_GB_s": 57.42494188479713,
+            "rank": 14,
+            "group_name": "118"
+          },
+          {
+            "calls": 16800,
+            "off_rank_send_bytes": 194482176000,
+            "summed_device_interval_ms": 4147.196921497583,
+            "effective_send_GB_s": 46.89484962526714,
+            "rank": 15,
+            "group_name": "118"
+          }
+        ]
+      }
+    ]
+  },
+  "verification": {
+    "frozen_files": 9918,
+    "frozen_files_status": "PASS",
+    "same_configuration_primary_vs_diagnostic": "All13MP4SHA256/MD5/media properties match; deploy location differs but filecontents byte-identical",
+    "code_review": {
+      "scope": "local isolated V3 diagnostic scripts for13fixedA5 configurations; not productPR review or hardware-link validation",
+      "snapshot_head": "37520a2ddd9cb8ad5241ae57eb98ddf91c628048",
+      "status": "COMPLETE",
+      "verdict_owner": "host; Direct supplies knowledge and completion structure",
+      "blocking_findings": 0,
+      "cpu_tests_passed": 20,
+      "score": null
+    },
+    "cross_configuration_quality": "NOT_ACCEPTED"
+  },
+  "retained_failures": [
+    "Original default-mode MixquantCP16 repeatability failure; final separate uniform deterministic run accepted.",
+    "V2bandwidth window missed asynchronous MXU8Vscale call; failed parentwindow retained and excluded. V3countcoverage revalidated.",
+    "First finalreview telemetry attempt rejected verification enum; retry completed on the same immutable snapshot."
+  ],
+  "local_archive_locations": [
+    "/data00/huawei/lly/validation/omni10352_sd974_sd1008_a5_deterministic_retest_20261209",
+    "/data00/huawei/lly/experiments/20261209_015102_omni10352_sd974_sd1008_a5_deterministic_retest_20261209",
+    "/data00/huawei/lly/experiments/20261209_033702_omni10352_sd974_sd1008_a5_comm_bandwidth_diagnostic_20261209"
+  ],
+  "raw_logs_tensors_profiles_videos_in_commit": false
+}
