@@ -143,14 +143,20 @@ source "$ASCEND_TOOLKIT_HOME/bin/setenv.bash"
 
 (
   cd "$SD_SDK/build"
-  bash ./build_ops.sh "$SD_SDK/build"
-  bash ./build_plugin.sh "$SD_SDK/build"
+  if [ ! -d "$SD_SDK/mindiesd/ops/vendors" ]; then
+    bash ./build_ops.sh "$SD_SDK/build"
+  fi
+  if [ ! -s "$SD_SDK/mindiesd/plugin/libPTAExtensionOPS.so" ]; then
+    bash ./build_plugin.sh "$SD_SDK/build"
+  fi
 )
 test -s "$SD_SDK/mindiesd/plugin/libPTAExtensionOPS.so"
 ```
 
 两个构建脚本分别生成 OPP vendors 和 `libPTAExtensionOPS.so`。配置加载路径，
 优先使用这份源码和算子；镜像自带的 `mindiesd 3.3.0` 保留。
+如果已有同一固定源码、CANN 和 torch 版本生成的算子与插件，可以放到上述目录后复用；
+否则执行构建。复用时应记录来源、源码 tree 和产物哈希。
 服务直接使用原模型根目录，不需要创建 `minimax_h3_disaggregated` 软链接。
 
 ```bash
@@ -162,8 +168,26 @@ export QBSA_CUSTOM_OPS_PATH="$MX_EXTENSION"
 # 让服务及 spawn 子进程都启用相同的确定性设置。
 mkdir -p "$WORK_ROOT/runtime"
 cat > "$WORK_ROOT/runtime/sitecustomize.py" <<'PY'
+import os
 import torch
 torch.use_deterministic_algorithms(True)
+if os.environ.get("REF2VA_RUNTIME_READY") == "1":
+    try:
+        import mindiesd
+        if os.environ.get("REF2VA_PRECISION", "mix") == "mxfp8":
+            import custom_ops
+            from mindiesd.parallel._native_mxfp8 import require_native_mxfp8_runtime
+            require_native_mxfp8_runtime()
+            for name in ("npu_quant_block_sparse_attn",
+                         "npu_quant_block_sparse_attn_metadata"):
+                if not hasattr(torch.ops.custom, name):
+                    raise RuntimeError(f"custom::{name} is unavailable")
+        elif not hasattr(torch.ops.mindiesd, "eagle_quant_block_sparse_attention"):
+            raise RuntimeError("Mix/Eagle operator is unavailable")
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        os._exit(78)
 PY
 
 export PYTHONPATH="$WORK_ROOT/runtime:$SD_SDK:$OMNI_SRC:$MX_EXTENSION:${PYTHONPATH:-}"
@@ -172,14 +196,16 @@ export ASCEND_CUSTOM_OPP_PATH="$(IFS=:; echo "${OPP_DIRS[*]}"):$MX_OPP_VENDOR:${
 export LD_LIBRARY_PATH="$MX_OPP_VENDOR/op_api/lib:${LD_LIBRARY_PATH:-}"
 export VLLM_WORKER_MULTIPROC_METHOD=spawn
 export HCCL_NPU_SOCKET_PORT_RANGE=auto
+export REF2VA_RUNTIME_READY=1
 
 python3 -c 'import mindiesd, vllm_omni; print(mindiesd.__file__); print(vllm_omni.__file__)'
 ```
 
-打印的 Python 路径应分别指向 `SD_SDK`、`OMNI_SRC`。原测试还通过归档的
-`register_native_mx.py` 注册原生 MXFP8 扩展，并通过 DiT census/epoch adapters
-采集全 rank 计时和通信证据；手工复测需要按该扩展的接口完成注册。
-上述最小 `sitecustomize.py` 只设置确定性，不能替代这些诊断和注册适配器。
+打印的 Python 路径应分别指向 `SD_SDK`、`OMNI_SRC`。
+上述 `sitecustomize.py` 在每个服务进程中注册并检查对应精度的原生算子；
+各场景启动前通过 `REF2VA_PRECISION` 选择检查项。
+原测试还通过 DiT census/epoch adapters 采集全 rank 计时和通信证据，
+这些诊断适配器没有随本文发布，不能用 HTTP 计时代替其 DiT 或 A2A 测量。
 不要把未加载同一原生算子路径的测试结果直接对照为同一路径的性能。
 
 四个启动命令均在 `--diffusion-attention-config` 后直接传入配置字符串，
@@ -208,9 +234,12 @@ VAE 使用 `tile` 模式，`--vae-patch-parallel-size 1` 保持原复测的 VAE 
 
 Q/K INT8、V FP8 量化通信，通算掩盖打开。该场景是同精度 16 卡场景的对照。
 
+### 服务启动
+
 ```bash
 export PORT=19170
 export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
+export REF2VA_PRECISION=mix
 
 vllm serve "$MODEL_ROOT" \
   --omni --trust-remote-code --dtype bfloat16 \
@@ -235,164 +264,24 @@ vllm serve "$MODEL_ROOT" \
   --port "$PORT"
 ```
 
-服务就绪后，在另一个终端按[步骤 7](#7-服务请求与输出验收)发送请求，
-设置 `PORT=19170`、`SCENE=mix_u8`。
+### 服务请求
 
-## 4. 场景二：Ref2VA Mix（16 卡，CP2×U8）
-
-Q/K INT8、V FP8 量化通信，通算掩盖打开。按步骤 1 创建独立的 16 卡容器，
-重新执行步骤 2 的环境配置。相对场景一的线性度目标为 **>80%**。
-
-```bash
-export PORT=19171
-export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-
-vllm serve "$MODEL_ROOT" \
-  --omni --trust-remote-code --dtype bfloat16 \
-  --task-type ref2va --num-gpus 16 \
-  --usp 8 --ring 1 --allgather-degree 2 \
-  --text-encoder-tp-size 8 \
-  --vae-parallel-mode tile --vae-patch-parallel-size 1 \
-  --enable-diffusion-pipeline-profiler \
-  --diffusion-attention-config '{
-    "default": {
-      "backend": "RAINFUSION_ATTN",
-      "block_sparse": {
-        "sparse_type": "rf_v3", "precision": "mix", "bsa_backend": "eagle",
-        "sparsity": 0.8, "start_step": 0, "end_step": 0,
-        "parallel": {
-          "quantized_comm": true, "overlap_comm": true,
-          "rainfusion_reorder_hoist": true, "optimize_attention_pipeline": true
-        }
-      }
-    }
-  }' \
-  --port "$PORT"
-```
-
-服务就绪后，按步骤 7 发送请求，设置 `PORT=19171`、`SCENE=mix_cp2_u8`。
-
-## 5. 场景三：Ref2VA MXFP8（8 卡，U8）
-
-Q/K/V MXFP8 及 E8M0 scale 量化通信，通算掩盖打开。
-按步骤 1 创建独立的 8 卡容器，并配置步骤 2 的环境。
-该场景是同精度 16 卡场景的对照。
-
-```bash
-export PORT=19172
-export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
-
-vllm serve "$MODEL_ROOT" \
-  --omni --trust-remote-code --dtype bfloat16 \
-  --task-type ref2va --num-gpus 8 \
-  --usp 8 --ring 1 --allgather-degree 1 \
-  --text-encoder-tp-size 8 \
-  --vae-parallel-mode tile --vae-patch-parallel-size 1 \
-  --enable-diffusion-pipeline-profiler \
-  --diffusion-attention-config '{
-    "default": {
-      "backend": "RAINFUSION_ATTN",
-      "block_sparse": {
-        "sparse_type": "rf_v3", "precision": "mxfp8", "bsa_backend": "cann",
-        "sparsity": 0.8, "start_step": 0, "end_step": 0,
-        "parallel": {
-          "quantized_comm": true, "overlap_comm": true,
-          "rainfusion_reorder_hoist": true, "optimize_attention_pipeline": true
-        }
-      }
-    }
-  }' \
-  --port "$PORT"
-```
-
-服务就绪后，按步骤 7 发送请求，设置 `PORT=19172`、`SCENE=mxfp8_u8`。
-
-## 6. 场景四：Ref2VA MXFP8（16 卡，CP2×U8）
-
-Q/K/V MXFP8 及 E8M0 scale 量化通信，通算掩盖打开。
-按步骤 1 创建独立的 16 卡容器，并配置步骤 2 的环境。
-相对场景三的线性度目标为 **>80%**。
-
-```bash
-export PORT=19173
-export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-
-vllm serve "$MODEL_ROOT" \
-  --omni --trust-remote-code --dtype bfloat16 \
-  --task-type ref2va --num-gpus 16 \
-  --usp 8 --ring 1 --allgather-degree 2 \
-  --text-encoder-tp-size 8 \
-  --vae-parallel-mode tile --vae-patch-parallel-size 1 \
-  --enable-diffusion-pipeline-profiler \
-  --diffusion-attention-config '{
-    "default": {
-      "backend": "RAINFUSION_ATTN",
-      "block_sparse": {
-        "sparse_type": "rf_v3", "precision": "mxfp8", "bsa_backend": "cann",
-        "sparsity": 0.8, "start_step": 0, "end_step": 0,
-        "parallel": {
-          "quantized_comm": true, "overlap_comm": true,
-          "rainfusion_reorder_hoist": true, "optimize_attention_pipeline": true
-        }
-      }
-    }
-  }' \
-  --port "$PORT"
-```
-
-服务就绪后，按步骤 7 发送请求，设置 `PORT=19173`、`SCENE=mxfp8_cp2_u8`。
-
-## 7. 服务请求与输出验收
-
-在另一个终端设置输入路径和对应场景的端口。`MODEL_ROOT` 必须与服务的模型路径一致；
-若请求终端位于宿主机，输入文件路径使用宿主机可访问的路径。
-下面以场景一为例，其他场景只改 `PORT`、`SCENE`，请求参数相同。
+服务就绪后，在另一个终端执行。以下命令发送 2 次完整预热和 3 次正式请求。
 
 ```bash
 export WORK_ROOT=/path/to/ref2va-retest
 export MODEL_STORE=/path/to/models
 export MODEL_ROOT="$MODEL_STORE/MiniMax-H3@Ref2VA"
+export PORT=19170
+export SCENE=mix_u8
 export PROMPT_FILE="$WORK_ROOT/inputs/prompt.txt"
 export REF_VIDEO="$WORK_ROOT/inputs/reference.mp4"
 export REF_AUDIO="$WORK_ROOT/inputs/reference_audio.mp3"
-export PORT=19170
-export SCENE=mix_u8
 export OUTPUT="$WORK_ROOT/outputs/$SCENE"
 mkdir -p "$OUTPUT"
 test -s "$PROMPT_FILE" && test -s "$REF_VIDEO" && test -s "$REF_AUDIO"
 curl -fsS "http://127.0.0.1:$PORT/health"
-```
 
-直接发送一次完整请求，返回的 MP4 保存为 `$OUTPUT/result.mp4`：
-
-```bash
-curl --fail-with-body -sS --max-time 1800 \
-  -D "$OUTPUT/result.hdr" -o "$OUTPUT/result.mp4" \
-  -w '%{http_code} %{time_total}\n' \
-  -H 'Accept: video/mp4' \
-  -F "model=$MODEL_ROOT" \
-  -F "prompt=<$PROMPT_FILE" \
-  -F 'width=1344' -F 'height=768' \
-  -F 'fps=24' -F 'num_frames=192' \
-  -F 'num_inference_steps=4' \
-  -F 'flow_shift=12' -F 'seed=42' \
-  -F 'extra_params={"task":"ref2va","duration":8.0,"aspect_ratio":"16:9","audio_flow_shift":3.0}' \
-  -F "input_references=@${REF_VIDEO};type=video/mp4" \
-  -F "input_references=@${REF_AUDIO};type=audio/mpeg" \
-  "http://127.0.0.1:$PORT/v1/videos/sync" \
-  > "$OUTPUT/result.http_time.txt"
-```
-
-`prompt=<$PROMPT_FILE` 直接读取文件内容，保留原始末尾换行；
-两个 `input_references` 分别上传参考视频和参考音频。
-固定 Omni 版本的表单解析器不读取顶层 `audio_flow_shift`，
-因此将其放入 `extra_params`。端口为示例值，实际使用分配到的空闲端口。
-请求终端的 curl 需支持 `--fail-with-body`。
-
-正式测量时，用下面的循环替代上面的一次请求。
-每个配置执行 **2 次完整预热＋3 次正式请求**，预热也使用 4 步、8 秒规格。
-
-```bash
 for phase in warmup1 warmup2 formal1 formal2 formal3; do
   curl --fail-with-body -sS --max-time 1800 \
     -D "$OUTPUT/$phase.hdr" -o "$OUTPUT/$phase.mp4" \
@@ -411,6 +300,238 @@ for phase in warmup1 warmup2 formal1 formal2 formal3; do
     > "$OUTPUT/$phase.http_time.txt" || break
 done
 ```
+
+## 4. 场景二：Ref2VA Mix（16 卡，CP2×U8）
+
+Q/K INT8、V FP8 量化通信，通算掩盖打开。按步骤 1 创建独立的 16 卡容器，
+重新执行步骤 2 的环境配置。相对场景一的线性度目标为 **>80%**。
+
+### 服务启动
+
+```bash
+export PORT=19171
+export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+export REF2VA_PRECISION=mix
+
+vllm serve "$MODEL_ROOT" \
+  --omni --trust-remote-code --dtype bfloat16 \
+  --task-type ref2va --num-gpus 16 \
+  --usp 8 --ring 1 --allgather-degree 2 \
+  --text-encoder-tp-size 8 \
+  --vae-parallel-mode tile --vae-patch-parallel-size 1 \
+  --enable-diffusion-pipeline-profiler \
+  --diffusion-attention-config '{
+    "default": {
+      "backend": "RAINFUSION_ATTN",
+      "block_sparse": {
+        "sparse_type": "rf_v3", "precision": "mix", "bsa_backend": "eagle",
+        "sparsity": 0.8, "start_step": 0, "end_step": 0,
+        "parallel": {
+          "quantized_comm": true, "overlap_comm": true,
+          "rainfusion_reorder_hoist": true, "optimize_attention_pipeline": true
+        }
+      }
+    }
+  }' \
+  --port "$PORT"
+```
+
+### 服务请求
+
+服务就绪后，在另一个终端执行。以下命令发送 2 次完整预热和 3 次正式请求。
+
+```bash
+export WORK_ROOT=/path/to/ref2va-retest
+export MODEL_STORE=/path/to/models
+export MODEL_ROOT="$MODEL_STORE/MiniMax-H3@Ref2VA"
+export PORT=19171
+export SCENE=mix_cp2_u8
+export PROMPT_FILE="$WORK_ROOT/inputs/prompt.txt"
+export REF_VIDEO="$WORK_ROOT/inputs/reference.mp4"
+export REF_AUDIO="$WORK_ROOT/inputs/reference_audio.mp3"
+export OUTPUT="$WORK_ROOT/outputs/$SCENE"
+mkdir -p "$OUTPUT"
+test -s "$PROMPT_FILE" && test -s "$REF_VIDEO" && test -s "$REF_AUDIO"
+curl -fsS "http://127.0.0.1:$PORT/health"
+
+for phase in warmup1 warmup2 formal1 formal2 formal3; do
+  curl --fail-with-body -sS --max-time 1800 \
+    -D "$OUTPUT/$phase.hdr" -o "$OUTPUT/$phase.mp4" \
+    -w '%{http_code} %{time_total}\n' \
+    -H 'Accept: video/mp4' \
+    -F "model=$MODEL_ROOT" \
+    -F "prompt=<$PROMPT_FILE" \
+    -F 'width=1344' -F 'height=768' \
+    -F 'fps=24' -F 'num_frames=192' \
+    -F 'num_inference_steps=4' \
+    -F 'flow_shift=12' -F 'seed=42' \
+    -F 'extra_params={"task":"ref2va","duration":8.0,"aspect_ratio":"16:9","audio_flow_shift":3.0}' \
+    -F "input_references=@${REF_VIDEO};type=video/mp4" \
+    -F "input_references=@${REF_AUDIO};type=audio/mpeg" \
+    "http://127.0.0.1:$PORT/v1/videos/sync" \
+    > "$OUTPUT/$phase.http_time.txt" || break
+done
+```
+
+## 5. 场景三：Ref2VA MXFP8（8 卡，U8）
+
+Q/K/V MXFP8 及 E8M0 scale 量化通信，通算掩盖打开。
+按步骤 1 创建独立的 8 卡容器，并配置步骤 2 的环境。
+该场景是同精度 16 卡场景的对照。
+
+### 服务启动
+
+```bash
+export PORT=19172
+export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
+export REF2VA_PRECISION=mxfp8
+
+vllm serve "$MODEL_ROOT" \
+  --omni --trust-remote-code --dtype bfloat16 \
+  --task-type ref2va --num-gpus 8 \
+  --usp 8 --ring 1 --allgather-degree 1 \
+  --text-encoder-tp-size 8 \
+  --vae-parallel-mode tile --vae-patch-parallel-size 1 \
+  --enable-diffusion-pipeline-profiler \
+  --diffusion-attention-config '{
+    "default": {
+      "backend": "RAINFUSION_ATTN",
+      "block_sparse": {
+        "sparse_type": "rf_v3", "precision": "mxfp8", "bsa_backend": "cann",
+        "sparsity": 0.8, "start_step": 0, "end_step": 0,
+        "parallel": {
+          "quantized_comm": true, "overlap_comm": true,
+          "rainfusion_reorder_hoist": true, "optimize_attention_pipeline": true
+        }
+      }
+    }
+  }' \
+  --port "$PORT"
+```
+
+### 服务请求
+
+服务就绪后，在另一个终端执行。以下命令发送 2 次完整预热和 3 次正式请求。
+
+```bash
+export WORK_ROOT=/path/to/ref2va-retest
+export MODEL_STORE=/path/to/models
+export MODEL_ROOT="$MODEL_STORE/MiniMax-H3@Ref2VA"
+export PORT=19172
+export SCENE=mxfp8_u8
+export PROMPT_FILE="$WORK_ROOT/inputs/prompt.txt"
+export REF_VIDEO="$WORK_ROOT/inputs/reference.mp4"
+export REF_AUDIO="$WORK_ROOT/inputs/reference_audio.mp3"
+export OUTPUT="$WORK_ROOT/outputs/$SCENE"
+mkdir -p "$OUTPUT"
+test -s "$PROMPT_FILE" && test -s "$REF_VIDEO" && test -s "$REF_AUDIO"
+curl -fsS "http://127.0.0.1:$PORT/health"
+
+for phase in warmup1 warmup2 formal1 formal2 formal3; do
+  curl --fail-with-body -sS --max-time 1800 \
+    -D "$OUTPUT/$phase.hdr" -o "$OUTPUT/$phase.mp4" \
+    -w '%{http_code} %{time_total}\n' \
+    -H 'Accept: video/mp4' \
+    -F "model=$MODEL_ROOT" \
+    -F "prompt=<$PROMPT_FILE" \
+    -F 'width=1344' -F 'height=768' \
+    -F 'fps=24' -F 'num_frames=192' \
+    -F 'num_inference_steps=4' \
+    -F 'flow_shift=12' -F 'seed=42' \
+    -F 'extra_params={"task":"ref2va","duration":8.0,"aspect_ratio":"16:9","audio_flow_shift":3.0}' \
+    -F "input_references=@${REF_VIDEO};type=video/mp4" \
+    -F "input_references=@${REF_AUDIO};type=audio/mpeg" \
+    "http://127.0.0.1:$PORT/v1/videos/sync" \
+    > "$OUTPUT/$phase.http_time.txt" || break
+done
+```
+
+## 6. 场景四：Ref2VA MXFP8（16 卡，CP2×U8）
+
+Q/K/V MXFP8 及 E8M0 scale 量化通信，通算掩盖打开。
+按步骤 1 创建独立的 16 卡容器，并配置步骤 2 的环境。
+相对场景三的线性度目标为 **>80%**。
+
+### 服务启动
+
+```bash
+export PORT=19173
+export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+export REF2VA_PRECISION=mxfp8
+
+vllm serve "$MODEL_ROOT" \
+  --omni --trust-remote-code --dtype bfloat16 \
+  --task-type ref2va --num-gpus 16 \
+  --usp 8 --ring 1 --allgather-degree 2 \
+  --text-encoder-tp-size 8 \
+  --vae-parallel-mode tile --vae-patch-parallel-size 1 \
+  --enable-diffusion-pipeline-profiler \
+  --diffusion-attention-config '{
+    "default": {
+      "backend": "RAINFUSION_ATTN",
+      "block_sparse": {
+        "sparse_type": "rf_v3", "precision": "mxfp8", "bsa_backend": "cann",
+        "sparsity": 0.8, "start_step": 0, "end_step": 0,
+        "parallel": {
+          "quantized_comm": true, "overlap_comm": true,
+          "rainfusion_reorder_hoist": true, "optimize_attention_pipeline": true
+        }
+      }
+    }
+  }' \
+  --port "$PORT"
+```
+
+### 服务请求
+
+服务就绪后，在另一个终端执行。以下命令发送 2 次完整预热和 3 次正式请求。
+
+```bash
+export WORK_ROOT=/path/to/ref2va-retest
+export MODEL_STORE=/path/to/models
+export MODEL_ROOT="$MODEL_STORE/MiniMax-H3@Ref2VA"
+export PORT=19173
+export SCENE=mxfp8_cp2_u8
+export PROMPT_FILE="$WORK_ROOT/inputs/prompt.txt"
+export REF_VIDEO="$WORK_ROOT/inputs/reference.mp4"
+export REF_AUDIO="$WORK_ROOT/inputs/reference_audio.mp3"
+export OUTPUT="$WORK_ROOT/outputs/$SCENE"
+mkdir -p "$OUTPUT"
+test -s "$PROMPT_FILE" && test -s "$REF_VIDEO" && test -s "$REF_AUDIO"
+curl -fsS "http://127.0.0.1:$PORT/health"
+
+for phase in warmup1 warmup2 formal1 formal2 formal3; do
+  curl --fail-with-body -sS --max-time 1800 \
+    -D "$OUTPUT/$phase.hdr" -o "$OUTPUT/$phase.mp4" \
+    -w '%{http_code} %{time_total}\n' \
+    -H 'Accept: video/mp4' \
+    -F "model=$MODEL_ROOT" \
+    -F "prompt=<$PROMPT_FILE" \
+    -F 'width=1344' -F 'height=768' \
+    -F 'fps=24' -F 'num_frames=192' \
+    -F 'num_inference_steps=4' \
+    -F 'flow_shift=12' -F 'seed=42' \
+    -F 'extra_params={"task":"ref2va","duration":8.0,"aspect_ratio":"16:9","audio_flow_shift":3.0}' \
+    -F "input_references=@${REF_VIDEO};type=video/mp4" \
+    -F "input_references=@${REF_AUDIO};type=audio/mpeg" \
+    "http://127.0.0.1:$PORT/v1/videos/sync" \
+    > "$OUTPUT/$phase.http_time.txt" || break
+done
+```
+
+## 7. 输出验收
+
+每个场景的启动与请求命令均列在该场景内。请求终端的 `MODEL_ROOT` 必须与服务的
+模型路径一致；若请求终端位于宿主机，输入文件路径使用宿主机可访问的路径。
+`prompt=<$PROMPT_FILE` 直接读取文件内容，保留原始末尾换行；
+两个 `input_references` 分别上传参考视频和参考音频。
+固定 Omni 版本的表单解析器不读取顶层 `audio_flow_shift`，
+因此将其放入 `extra_params`。端口为示例值，实际使用分配到的空闲端口。
+请求终端的 curl 需支持 `--fail-with-body`。
+
+四个场景均执行 **2 次完整预热＋3 次正式请求**，预热也使用 4 步、8 秒规格。
+输出文件为各场景目录下的 `warmup1.mp4`、`warmup2.mp4`、
+`formal1.mp4`、`formal2.mp4`、`formal3.mp4`。
 
 检查每次请求为 HTTP 200，MP4 非空并可完整解码：
 
