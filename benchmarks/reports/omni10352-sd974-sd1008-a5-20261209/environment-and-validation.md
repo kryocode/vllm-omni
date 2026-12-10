@@ -77,9 +77,12 @@ toggles.
 The [complete four-scenario test procedure](test-procedure.md) contains
 container creation, pinned source and operator preparation, environment
 variables, separate Mix/MXFP8 launches on 8/16 NPUs, the multipart request,
-and measurement and output checks. The four [deployment configurations](deploy/)
-are included so the launch instructions do not depend on private archive paths.
-They transcribe the archived stage settings with distinct public connector names.
+and measurement and output checks. Its official-style CLI launches use the
+complete diffusion pipeline with inline attention configuration and require
+no external deployment JSON file. The four [deployment configurations](deploy/)
+retain the archived two-stage settings with distinct public connector names.
+The historical measurements below belong to that two-stage path; the
+simplified launches have passed configuration checks but have not been timed.
 The reference video/audio and the experiment's diagnostic adapters are not
 bundled; the procedure identifies those dependencies and separates the manual
 inference instructions from the archived timing results.

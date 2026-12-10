@@ -1,8 +1,15 @@
 # A5 MiniMax-H3 Ref2VA 完整测试过程
 
-本流程对应 2026-12-09 的 Omni PR #10352 + MindIE-SD PR #974/#1008 复测。
-本分支用于发布测试说明；推理时应加载下文固定提交的源码。
+本流程使用 Omni PR #10352 + MindIE-SD PR #974/#1008 的固定源码。
+启动命令和请求命令参考官方
+[MiniMax-H3 推理指导](https://gitcode.com/Ascend/MindIE-SD/blob/dev/examples/minimax-h3/infer.md)，
+为四个场景分别列出命令，不依赖外部部署 JSON 文件。
 硬件与软件版本见[环境记录](environment-and-validation.md)，历史结果见[性能报告](README.md)。
+
+本文启动方式使用 `MiniMaxH3ModularPipeline` 完整扩散管线。
+2026-12-09 的历史复测使用 `minimax_h3_disaggregated` 两阶段管线；
+下面保留其历史数据，但不能把它们当作本次简化命令的实测结果。
+两种方式的编码器调度不同，性能对比需在统一启动方式下重新测试。
 
 | NPU 数量 | 场景 | 注意力精度 | 量化通信 | 通算掩盖 | 输入 | 输出规格 | 线性度目标 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -12,18 +19,12 @@
 | 16（CP2×U8） | Ref2VA | MXFP8 / CANN | Q/K/V MXFP8 和 E8M0 scale | 打开 | 同上 | 同上 | >80% |
 
 这里的 Mix/MXFP8 指 RF-v3 注意力及对应的通信表示。四个场景均使用
-`dtype=bfloat16`，没有设置 DiT 或 VAE 权重量化。注意力稀疏率为 80%，
-`start_step=0`、`end_step=0`；开启通算掩盖、重排前置和注意力流水优化，
-关闭 layerwise offload 和编码器缓存。DiT 固定 4 步，`seed=42`、
-`flow_shift=12`、`audio_flow_shift=3.0`。
-
-步骤 3–6 为每个场景给出完整的命令行配置，不使用外部部署 JSON 文件。
-`--stage-overrides.0.*` 配置编码阶段，`--stage-overrides.1.*` 配置生成阶段；
-`--diffusion-attention-config.default.*` 配置生成阶段的注意力。
-这些点号参数由固定版本的命令行解析器合并并传入相应阶段。
-阶段拓扑和连接器使用固定版本主仓自带的
-[`minimax_h3_disaggregated.yaml`](https://github.com/vllm-project/vllm-omni/blob/457c21c6a69e1e84882b8c9c1ea13e48245bfe14/vllm_omni/deploy/minimax_h3_disaggregated.yaml)，
-需要手动设置的实验参数全部写在各场景的启动命令中。
+`dtype=bfloat16`，不设置 DiT 或 VAE 权重量化，不加载额外 LoRA。
+注意力稀疏率为 80%，`start_step=0`、`end_step=0`；
+开启通算掩盖、重排前置和注意力流水优化。
+完整管线采用默认关闭的 layerwise offload 和步间缓存；
+DiT 固定 4 步，`seed=42`、`flow_shift=12`、`audio_flow_shift=3.0`。
+两阶段编码器的 prefix cache 参数不再作为本启动方式的配置项。
 
 ## 准备固定源码与模型
 
@@ -61,7 +62,8 @@ git -C "$WORK_ROOT/sources/vllm-omni" switch --detach \
 
 模型使用官方
 [MiniMaxAI/MiniMax-H3 的 Ref2VA 权重](https://huggingface.co/MiniMaxAI/MiniMax-H3/tree/main/Ref2VA)。
-`MODEL_ROOT` 应指向包含 `Ref2VA/`、`model_index.json` 等内容的模型根目录。
+`MODEL_ROOT` 应指向包含 `Ref2VA/`、`model_index.json` 等内容的模型根目录，
+其 `model_index.json` 中 `_class_name` 为 `MiniMaxH3ModularPipeline`。
 本轮没有加载额外 LoRA；本地 DiT 的 13 个分片文件名和大小、配置及索引哈希与官方仓一致，
 大权重文件未全部做内容哈希，未固定下载时的官方模型 revision。
 
@@ -117,7 +119,7 @@ docker exec -it "$CONTAINER" bash
 ```
 
 `/opt/tiger/ss_bin` 是原测试机的媒体工具目录，其他机器可挂载自己的 FFmpeg/ffprobe
-目录到同一容器路径。图中配置不需要额外挂载宿主机的 CANN toolkit；
+目录到同一容器路径。上述配置不需要额外挂载宿主机的 CANN toolkit；
 编译和运行使用镜像内的 CANN 9.3.0。
 
 ## 2. 配置基础环境变量（容器内执行）
@@ -128,13 +130,8 @@ docker exec -it "$CONTAINER" bash
 准备构建依赖，保持表中的 torch/torch_npu/CANN 版本。
 
 ```bash
-export MODEL_SOURCE="$MODEL_STORE/MiniMax-H3@Ref2VA"
-export MODEL_ROOT="$WORK_ROOT/minimax_h3_disaggregated"
-test -d "$MODEL_SOURCE"
-if [ ! -e "$MODEL_ROOT" ] && [ ! -L "$MODEL_ROOT" ]; then
-  ln -s "$MODEL_SOURCE" "$MODEL_ROOT"
-fi
-test "$(readlink -f "$MODEL_ROOT")" = "$(readlink -f "$MODEL_SOURCE")"
+export MODEL_ROOT="$MODEL_STORE/MiniMax-H3@Ref2VA"
+test -s "$MODEL_ROOT/model_index.json"
 
 export SD_SDK="$WORK_ROOT/sources/MindIE-SD"
 export OMNI_SRC="$WORK_ROOT/sources/vllm-omni"
@@ -154,9 +151,7 @@ test -s "$SD_SDK/mindiesd/plugin/libPTAExtensionOPS.so"
 
 两个构建脚本分别生成 OPP vendors 和 `libPTAExtensionOPS.so`。配置加载路径，
 优先使用这份源码和算子；镜像自带的 `mindiesd 3.3.0` 保留。
-`MODEL_ROOT` 是指向原模型目录的软链接，权重仍使用 `MODEL_SOURCE` 中的文件。
-使用 `minimax_h3_disaggregated` 这个名称，是为了让固定版本按模型目录名识别
-两阶段 H3 管线，从主仓加载内置拓扑；原目录名 `MiniMax-H3@Ref2VA` 无法命中该名称规则。
+服务直接使用原模型根目录，不需要创建 `minimax_h3_disaggregated` 软链接。
 
 ```bash
 export MX_EXTENSION=/path/to/native-mxfp8/torch_ops_extension
@@ -187,353 +182,245 @@ python3 -c 'import mindiesd, vllm_omni; print(mindiesd.__file__); print(vllm_omn
 上述最小 `sitecustomize.py` 只设置确定性，不能替代这些诊断和注册适配器。
 不要把未加载同一原生算子路径的测试结果直接对照为同一路径的性能。
 
-下面列出四个场景共同使用的开关，每个启动命令都显式传入这些参数。
-下表参数统一加上 `--diffusion-attention-config.default.` 前缀：
+四个启动命令均在 `--diffusion-attention-config` 后直接传入配置字符串，
+无需保存 JSON 文件。以下开关位于该字符串的 `default.block_sparse.parallel` 中：
 
-| 命令行参数后缀 | 四个场景的值 | 作用 |
+| 开关 | 四个场景的值 | 作用 |
 | --- | --- | --- |
-| `backend` | `RAINFUSION_ATTN` | 选择 RainFusion 注意力后端 |
-| `block_sparse.sparse_type` | `rf_v3` | 选择 RF-v3 稀疏注意力 |
-| `block_sparse.sparsity` | `0.8` | 设置注意力稀疏率为 80% |
-| `block_sparse.start_step` / `block_sparse.end_step` | `0` / `0` | 保持原复测的步数范围配置 |
-| `block_sparse.parallel.quantized_comm` | `true` | **开启量化通信** |
-| `block_sparse.parallel.overlap_comm` | `true` | **开启通信与计算重叠（通算掩盖）** |
-| `block_sparse.parallel.rainfusion_reorder_hoist` | `true` | **开启注意力重排前置** |
-| `block_sparse.parallel.optimize_attention_pipeline` | `true` | **开启注意力流水优化** |
+| `quantized_comm` | `true` | **开启量化通信** |
+| `overlap_comm` | `true` | **开启通信与计算重叠（通算掩盖）** |
+| `rainfusion_reorder_hoist` | `true` | **开启注意力重排前置** |
+| `optimize_attention_pipeline` | `true` | **开启注意力流水优化** |
 
-不同场景的精度、后端和并行度如下：
-
-| 命令行参数 | Mix 8 卡 | Mix 16 卡 | MXFP8 8 卡 | MXFP8 16 卡 |
+| 参数 | Mix 8 卡 | Mix 16 卡 | MXFP8 8 卡 | MXFP8 16 卡 |
 | --- | --- | --- | --- | --- |
-| `--diffusion-attention-config.default.block_sparse.precision` | `mix` | `mix` | `mxfp8` | `mxfp8` |
-| `--diffusion-attention-config.default.block_sparse.bsa_backend` | `eagle` | `eagle` | `cann` | `cann` |
-| `--ulysses-degree` | `8` | `8` | `8` | `8` |
+| `precision` / `bsa_backend` | `mix` / `eagle` | `mix` / `eagle` | `mxfp8` / `cann` | `mxfp8` / `cann` |
+| `--num-gpus` | `8` | `16` | `8` | `16` |
+| `--usp` / `--ring` | `8` / `1` | `8` / `1` | `8` / `1` | `8` / `1` |
 | `--allgather-degree` | `1` | `2` | `1` | `2` |
-| `--ring-degree` | `1` | `1` | `1` | `1` |
 
-生成阶段通过 `--stage-overrides.1.enable_diffusion_pipeline_profiler true`
-开启阶段计时，通过 `--stage-overrides.1.enable_layerwise_offload false`
-关闭逐层卸载；编码阶段通过 `--stage-overrides.0.enable_prefix_caching false`
-和 `--stage-overrides.0.mm_processor_cache_gb 0.0` 关闭缓存。
-两个阶段的 `dtype` 均为 `bfloat16`。16 卡场景中，编码阶段仍使用 8 卡 TP，
-生成阶段使用全部 16 卡执行 CP2×U8，具体设备范围写在各场景命令中。
+`--usp`、`--ring` 分别是 `--ulysses-degree`、`--ring-degree` 的别名。
+文本编码器使用 `--text-encoder-tp-size 8`。
+VAE 使用 `tile` 模式，`--vae-patch-parallel-size 1` 保持原复测的 VAE 并行度；
+官方示例中的 VAE 并行度 8、50 步、权重量化和 offload 设置不属于本轮配置。
 
 ## 3. 场景一：Ref2VA Mix（8 卡，U8）
 
-Q/K INT8、V FP8 量化通信，通算掩盖打开。使用 RF-v3 Mix/Eagle 后端，
-`ulysses_degree=8`、`allgather_degree=1`。输入与输出采用本文统一规格。
-该场景是同精度 16 卡场景的对照。
+Q/K INT8、V FP8 量化通信，通算掩盖打开。该场景是同精度 16 卡场景的对照。
 
 ```bash
 export PORT=19170
 export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
 
-vllm-omni serve "$MODEL_ROOT" \
-  --omni --trust-remote-code --dtype bfloat16 --no-async-chunk \
-  --distributed-executor-backend mp \
-  --stage-overrides.0.devices '0,1,2,3,4,5,6,7' \
-  --stage-overrides.0.tensor_parallel_size 8 \
-  --stage-overrides.0.max_num_seqs 1 \
-  --stage-overrides.0.gpu_memory_utilization 0.2 \
-  --stage-overrides.0.enforce_eager true \
-  --stage-overrides.0.max_model_len 8192 \
-  --stage-overrides.0.max_num_batched_tokens 4096 \
-  --stage-overrides.0.task_type ref2va \
-  --stage-overrides.0.mm_processor_cache_gb 0.0 \
-  --stage-overrides.0.enable_prefix_caching false \
-  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.text_encoder.parallel_mode tp \
-  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.video_vae.parallel_mode patch \
-  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.audio_vae.parallel_mode leader \
-  --stage-overrides.1.devices '0,1,2,3,4,5,6,7' \
-  --stage-overrides.1.num_gpus 8 \
-  --stage-overrides.1.max_num_seqs 1 \
-  --stage-overrides.1.gpu_memory_utilization 0.72 \
-  --stage-overrides.1.model_loaded.text_encoder false \
-  --stage-overrides.1.model_loaded.vae_encoder false \
-  --stage-overrides.1.model_loaded.vae_decoder true \
-  --stage-overrides.1.parallel_config.tensor_parallel_size 1 \
-  --ulysses-degree 8 --ring-degree 1 --allgather-degree 1 \
-  --vae-patch-parallel-size 1 \
-  --diffusion-attention-config.default.backend RAINFUSION_ATTN \
-  --diffusion-attention-config.default.block_sparse.sparse_type rf_v3 \
-  --diffusion-attention-config.default.block_sparse.precision mix \
-  --diffusion-attention-config.default.block_sparse.bsa_backend eagle \
-  --diffusion-attention-config.default.block_sparse.sparsity 0.8 \
-  --diffusion-attention-config.default.block_sparse.start_step 0 \
-  --diffusion-attention-config.default.block_sparse.end_step 0 \
-  --diffusion-attention-config.default.block_sparse.parallel.quantized_comm true \
-  --diffusion-attention-config.default.block_sparse.parallel.overlap_comm true \
-  --diffusion-attention-config.default.block_sparse.parallel.rainfusion_reorder_hoist true \
-  --diffusion-attention-config.default.block_sparse.parallel.optimize_attention_pipeline true \
-  --stage-overrides.1.diffusion_kv_cache_dtype auto \
-  --stage-overrides.1.enable_diffusion_pipeline_profiler true \
-  --stage-overrides.1.enable_layerwise_offload false \
-  --stage-overrides.1.task_type ref2va \
-  --stage-overrides.1.additional_config.hccl_expansion_mode 2 \
-  --default-sampling-params.1.seed 42 \
-  --default-sampling-params.1.num_inference_steps 4 \
-  --stage-init-timeout 1800 --init-timeout 1800 \
+vllm serve "$MODEL_ROOT" \
+  --omni --trust-remote-code --dtype bfloat16 \
+  --task-type ref2va --num-gpus 8 \
+  --usp 8 --ring 1 --allgather-degree 1 \
+  --text-encoder-tp-size 8 \
+  --vae-parallel-mode tile --vae-patch-parallel-size 1 \
+  --enable-diffusion-pipeline-profiler \
+  --diffusion-attention-config '{
+    "default": {
+      "backend": "RAINFUSION_ATTN",
+      "block_sparse": {
+        "sparse_type": "rf_v3", "precision": "mix", "bsa_backend": "eagle",
+        "sparsity": 0.8, "start_step": 0, "end_step": 0,
+        "parallel": {
+          "quantized_comm": true, "overlap_comm": true,
+          "rainfusion_reorder_hoist": true, "optimize_attention_pipeline": true
+        }
+      }
+    }
+  }' \
   --port "$PORT"
 ```
 
-服务就绪后，在配置了[公共请求函数](#7-公共请求与输出验收)的另一个终端执行：
-
-```bash
-export PORT=19170
-run_ref2va mix_u8
-```
+服务就绪后，在另一个终端按[步骤 7](#7-服务请求与输出验收)发送请求，
+设置 `PORT=19170`、`SCENE=mix_u8`。
 
 ## 4. 场景二：Ref2VA Mix（16 卡，CP2×U8）
 
-Q/K INT8、V FP8 量化通信，通算掩盖打开。使用 RF-v3 Mix/Eagle 后端，
-`ulysses_degree=8`、`allgather_degree=2`。按步骤 1 创建独立的 16 卡容器，
-并重新执行步骤 2 的环境配置。相对场景一的线性度目标为 **>80%**。
+Q/K INT8、V FP8 量化通信，通算掩盖打开。按步骤 1 创建独立的 16 卡容器，
+重新执行步骤 2 的环境配置。相对场景一的线性度目标为 **>80%**。
 
 ```bash
 export PORT=19171
 export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
 
-vllm-omni serve "$MODEL_ROOT" \
-  --omni --trust-remote-code --dtype bfloat16 --no-async-chunk \
-  --distributed-executor-backend mp \
-  --stage-overrides.0.devices '0,1,2,3,4,5,6,7' \
-  --stage-overrides.0.tensor_parallel_size 8 \
-  --stage-overrides.0.max_num_seqs 1 \
-  --stage-overrides.0.gpu_memory_utilization 0.2 \
-  --stage-overrides.0.enforce_eager true \
-  --stage-overrides.0.max_model_len 8192 \
-  --stage-overrides.0.max_num_batched_tokens 4096 \
-  --stage-overrides.0.task_type ref2va \
-  --stage-overrides.0.mm_processor_cache_gb 0.0 \
-  --stage-overrides.0.enable_prefix_caching false \
-  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.text_encoder.parallel_mode tp \
-  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.video_vae.parallel_mode patch \
-  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.audio_vae.parallel_mode leader \
-  --stage-overrides.1.devices '0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15' \
-  --stage-overrides.1.num_gpus 16 \
-  --stage-overrides.1.max_num_seqs 1 \
-  --stage-overrides.1.gpu_memory_utilization 0.72 \
-  --stage-overrides.1.model_loaded.text_encoder false \
-  --stage-overrides.1.model_loaded.vae_encoder false \
-  --stage-overrides.1.model_loaded.vae_decoder true \
-  --stage-overrides.1.parallel_config.tensor_parallel_size 1 \
-  --ulysses-degree 8 --ring-degree 1 --allgather-degree 2 \
-  --vae-patch-parallel-size 1 \
-  --diffusion-attention-config.default.backend RAINFUSION_ATTN \
-  --diffusion-attention-config.default.block_sparse.sparse_type rf_v3 \
-  --diffusion-attention-config.default.block_sparse.precision mix \
-  --diffusion-attention-config.default.block_sparse.bsa_backend eagle \
-  --diffusion-attention-config.default.block_sparse.sparsity 0.8 \
-  --diffusion-attention-config.default.block_sparse.start_step 0 \
-  --diffusion-attention-config.default.block_sparse.end_step 0 \
-  --diffusion-attention-config.default.block_sparse.parallel.quantized_comm true \
-  --diffusion-attention-config.default.block_sparse.parallel.overlap_comm true \
-  --diffusion-attention-config.default.block_sparse.parallel.rainfusion_reorder_hoist true \
-  --diffusion-attention-config.default.block_sparse.parallel.optimize_attention_pipeline true \
-  --stage-overrides.1.diffusion_kv_cache_dtype auto \
-  --stage-overrides.1.enable_diffusion_pipeline_profiler true \
-  --stage-overrides.1.enable_layerwise_offload false \
-  --stage-overrides.1.task_type ref2va \
-  --stage-overrides.1.additional_config.hccl_expansion_mode 2 \
-  --default-sampling-params.1.seed 42 \
-  --default-sampling-params.1.num_inference_steps 4 \
-  --stage-init-timeout 1800 --init-timeout 1800 \
+vllm serve "$MODEL_ROOT" \
+  --omni --trust-remote-code --dtype bfloat16 \
+  --task-type ref2va --num-gpus 16 \
+  --usp 8 --ring 1 --allgather-degree 2 \
+  --text-encoder-tp-size 8 \
+  --vae-parallel-mode tile --vae-patch-parallel-size 1 \
+  --enable-diffusion-pipeline-profiler \
+  --diffusion-attention-config '{
+    "default": {
+      "backend": "RAINFUSION_ATTN",
+      "block_sparse": {
+        "sparse_type": "rf_v3", "precision": "mix", "bsa_backend": "eagle",
+        "sparsity": 0.8, "start_step": 0, "end_step": 0,
+        "parallel": {
+          "quantized_comm": true, "overlap_comm": true,
+          "rainfusion_reorder_hoist": true, "optimize_attention_pipeline": true
+        }
+      }
+    }
+  }' \
   --port "$PORT"
 ```
 
-另一个终端发起完整预热和正式测试：
-
-```bash
-export PORT=19171
-run_ref2va mix_cp2_u8
-```
+服务就绪后，按步骤 7 发送请求，设置 `PORT=19171`、`SCENE=mix_cp2_u8`。
 
 ## 5. 场景三：Ref2VA MXFP8（8 卡，U8）
 
-Q/K/V MXFP8 及 E8M0 scale 量化通信，通算掩盖打开。使用 RF-v3 MXFP8/CANN
-后端，`ulysses_degree=8`、`allgather_degree=1`。按步骤 1 创建独立的 8 卡容器，
-并配置步骤 2 的环境。该场景是同精度 16 卡场景的对照。
+Q/K/V MXFP8 及 E8M0 scale 量化通信，通算掩盖打开。
+按步骤 1 创建独立的 8 卡容器，并配置步骤 2 的环境。
+该场景是同精度 16 卡场景的对照。
 
 ```bash
 export PORT=19172
 export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
 
-vllm-omni serve "$MODEL_ROOT" \
-  --omni --trust-remote-code --dtype bfloat16 --no-async-chunk \
-  --distributed-executor-backend mp \
-  --stage-overrides.0.devices '0,1,2,3,4,5,6,7' \
-  --stage-overrides.0.tensor_parallel_size 8 \
-  --stage-overrides.0.max_num_seqs 1 \
-  --stage-overrides.0.gpu_memory_utilization 0.2 \
-  --stage-overrides.0.enforce_eager true \
-  --stage-overrides.0.max_model_len 8192 \
-  --stage-overrides.0.max_num_batched_tokens 4096 \
-  --stage-overrides.0.task_type ref2va \
-  --stage-overrides.0.mm_processor_cache_gb 0.0 \
-  --stage-overrides.0.enable_prefix_caching false \
-  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.text_encoder.parallel_mode tp \
-  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.video_vae.parallel_mode patch \
-  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.audio_vae.parallel_mode leader \
-  --stage-overrides.1.devices '0,1,2,3,4,5,6,7' \
-  --stage-overrides.1.num_gpus 8 \
-  --stage-overrides.1.max_num_seqs 1 \
-  --stage-overrides.1.gpu_memory_utilization 0.72 \
-  --stage-overrides.1.model_loaded.text_encoder false \
-  --stage-overrides.1.model_loaded.vae_encoder false \
-  --stage-overrides.1.model_loaded.vae_decoder true \
-  --stage-overrides.1.parallel_config.tensor_parallel_size 1 \
-  --ulysses-degree 8 --ring-degree 1 --allgather-degree 1 \
-  --vae-patch-parallel-size 1 \
-  --diffusion-attention-config.default.backend RAINFUSION_ATTN \
-  --diffusion-attention-config.default.block_sparse.sparse_type rf_v3 \
-  --diffusion-attention-config.default.block_sparse.precision mxfp8 \
-  --diffusion-attention-config.default.block_sparse.bsa_backend cann \
-  --diffusion-attention-config.default.block_sparse.sparsity 0.8 \
-  --diffusion-attention-config.default.block_sparse.start_step 0 \
-  --diffusion-attention-config.default.block_sparse.end_step 0 \
-  --diffusion-attention-config.default.block_sparse.parallel.quantized_comm true \
-  --diffusion-attention-config.default.block_sparse.parallel.overlap_comm true \
-  --diffusion-attention-config.default.block_sparse.parallel.rainfusion_reorder_hoist true \
-  --diffusion-attention-config.default.block_sparse.parallel.optimize_attention_pipeline true \
-  --stage-overrides.1.diffusion_kv_cache_dtype auto \
-  --stage-overrides.1.enable_diffusion_pipeline_profiler true \
-  --stage-overrides.1.enable_layerwise_offload false \
-  --stage-overrides.1.task_type ref2va \
-  --stage-overrides.1.additional_config.hccl_expansion_mode 2 \
-  --default-sampling-params.1.seed 42 \
-  --default-sampling-params.1.num_inference_steps 4 \
-  --stage-init-timeout 1800 --init-timeout 1800 \
+vllm serve "$MODEL_ROOT" \
+  --omni --trust-remote-code --dtype bfloat16 \
+  --task-type ref2va --num-gpus 8 \
+  --usp 8 --ring 1 --allgather-degree 1 \
+  --text-encoder-tp-size 8 \
+  --vae-parallel-mode tile --vae-patch-parallel-size 1 \
+  --enable-diffusion-pipeline-profiler \
+  --diffusion-attention-config '{
+    "default": {
+      "backend": "RAINFUSION_ATTN",
+      "block_sparse": {
+        "sparse_type": "rf_v3", "precision": "mxfp8", "bsa_backend": "cann",
+        "sparsity": 0.8, "start_step": 0, "end_step": 0,
+        "parallel": {
+          "quantized_comm": true, "overlap_comm": true,
+          "rainfusion_reorder_hoist": true, "optimize_attention_pipeline": true
+        }
+      }
+    }
+  }' \
   --port "$PORT"
 ```
 
-另一个终端发起完整预热和正式测试：
-
-```bash
-export PORT=19172
-run_ref2va mxfp8_u8
-```
+服务就绪后，按步骤 7 发送请求，设置 `PORT=19172`、`SCENE=mxfp8_u8`。
 
 ## 6. 场景四：Ref2VA MXFP8（16 卡，CP2×U8）
 
-Q/K/V MXFP8 及 E8M0 scale 量化通信，通算掩盖打开。使用 RF-v3 MXFP8/CANN
-后端，`ulysses_degree=8`、`allgather_degree=2`。按步骤 1 创建独立的 16 卡容器，
-并配置步骤 2 的环境。相对场景三的线性度目标为 **>80%**。
+Q/K/V MXFP8 及 E8M0 scale 量化通信，通算掩盖打开。
+按步骤 1 创建独立的 16 卡容器，并配置步骤 2 的环境。
+相对场景三的线性度目标为 **>80%**。
 
 ```bash
 export PORT=19173
 export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
 
-vllm-omni serve "$MODEL_ROOT" \
-  --omni --trust-remote-code --dtype bfloat16 --no-async-chunk \
-  --distributed-executor-backend mp \
-  --stage-overrides.0.devices '0,1,2,3,4,5,6,7' \
-  --stage-overrides.0.tensor_parallel_size 8 \
-  --stage-overrides.0.max_num_seqs 1 \
-  --stage-overrides.0.gpu_memory_utilization 0.2 \
-  --stage-overrides.0.enforce_eager true \
-  --stage-overrides.0.max_model_len 8192 \
-  --stage-overrides.0.max_num_batched_tokens 4096 \
-  --stage-overrides.0.task_type ref2va \
-  --stage-overrides.0.mm_processor_cache_gb 0.0 \
-  --stage-overrides.0.enable_prefix_caching false \
-  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.text_encoder.parallel_mode tp \
-  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.video_vae.parallel_mode patch \
-  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.audio_vae.parallel_mode leader \
-  --stage-overrides.1.devices '0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15' \
-  --stage-overrides.1.num_gpus 16 \
-  --stage-overrides.1.max_num_seqs 1 \
-  --stage-overrides.1.gpu_memory_utilization 0.72 \
-  --stage-overrides.1.model_loaded.text_encoder false \
-  --stage-overrides.1.model_loaded.vae_encoder false \
-  --stage-overrides.1.model_loaded.vae_decoder true \
-  --stage-overrides.1.parallel_config.tensor_parallel_size 1 \
-  --ulysses-degree 8 --ring-degree 1 --allgather-degree 2 \
-  --vae-patch-parallel-size 1 \
-  --diffusion-attention-config.default.backend RAINFUSION_ATTN \
-  --diffusion-attention-config.default.block_sparse.sparse_type rf_v3 \
-  --diffusion-attention-config.default.block_sparse.precision mxfp8 \
-  --diffusion-attention-config.default.block_sparse.bsa_backend cann \
-  --diffusion-attention-config.default.block_sparse.sparsity 0.8 \
-  --diffusion-attention-config.default.block_sparse.start_step 0 \
-  --diffusion-attention-config.default.block_sparse.end_step 0 \
-  --diffusion-attention-config.default.block_sparse.parallel.quantized_comm true \
-  --diffusion-attention-config.default.block_sparse.parallel.overlap_comm true \
-  --diffusion-attention-config.default.block_sparse.parallel.rainfusion_reorder_hoist true \
-  --diffusion-attention-config.default.block_sparse.parallel.optimize_attention_pipeline true \
-  --stage-overrides.1.diffusion_kv_cache_dtype auto \
-  --stage-overrides.1.enable_diffusion_pipeline_profiler true \
-  --stage-overrides.1.enable_layerwise_offload false \
-  --stage-overrides.1.task_type ref2va \
-  --stage-overrides.1.additional_config.hccl_expansion_mode 2 \
-  --default-sampling-params.1.seed 42 \
-  --default-sampling-params.1.num_inference_steps 4 \
-  --stage-init-timeout 1800 --init-timeout 1800 \
+vllm serve "$MODEL_ROOT" \
+  --omni --trust-remote-code --dtype bfloat16 \
+  --task-type ref2va --num-gpus 16 \
+  --usp 8 --ring 1 --allgather-degree 2 \
+  --text-encoder-tp-size 8 \
+  --vae-parallel-mode tile --vae-patch-parallel-size 1 \
+  --enable-diffusion-pipeline-profiler \
+  --diffusion-attention-config '{
+    "default": {
+      "backend": "RAINFUSION_ATTN",
+      "block_sparse": {
+        "sparse_type": "rf_v3", "precision": "mxfp8", "bsa_backend": "cann",
+        "sparsity": 0.8, "start_step": 0, "end_step": 0,
+        "parallel": {
+          "quantized_comm": true, "overlap_comm": true,
+          "rainfusion_reorder_hoist": true, "optimize_attention_pipeline": true
+        }
+      }
+    }
+  }' \
   --port "$PORT"
 ```
 
-另一个终端发起完整预热和正式测试：
+服务就绪后，按步骤 7 发送请求，设置 `PORT=19173`、`SCENE=mxfp8_cp2_u8`。
 
-```bash
-export PORT=19173
-run_ref2va mxfp8_cp2_u8
-```
+## 7. 服务请求与输出验收
 
-## 7. 公共请求与输出验收
-
-在请求终端定义以下函数，`MODEL_ROOT` 必须与服务的容器内模型路径一致。
-将自行准备的 `prompt.txt` 和参考音视频放到工作目录的 `inputs/` 下。
-每个配置执行 **2 次完整预热＋3 次正式请求**，预热也使用 4 步、8 秒规格。
-`prompt` 字段直接读取文件内容，保留原始末尾换行。
+在另一个终端设置输入路径和对应场景的端口。`MODEL_ROOT` 必须与服务的模型路径一致；
+若请求终端位于宿主机，输入文件路径使用宿主机可访问的路径。
+下面以场景一为例，其他场景只改 `PORT`、`SCENE`，请求参数相同。
 
 ```bash
 export WORK_ROOT=/path/to/ref2va-retest
-export MODEL_ROOT="$WORK_ROOT/minimax_h3_disaggregated"
+export MODEL_STORE=/path/to/models
+export MODEL_ROOT="$MODEL_STORE/MiniMax-H3@Ref2VA"
 export PROMPT_FILE="$WORK_ROOT/inputs/prompt.txt"
 export REF_VIDEO="$WORK_ROOT/inputs/reference.mp4"
 export REF_AUDIO="$WORK_ROOT/inputs/reference_audio.mp3"
-
-run_ref2va() {
-  local scene="$1"
-  local output="$WORK_ROOT/outputs/$scene"
-  local phase
-  test -s "$PROMPT_FILE" && test -s "$REF_VIDEO" && test -s "$REF_AUDIO" || return 1
-  mkdir -p "$output"
-  curl -fsS "http://127.0.0.1:$PORT/health" || return 1
-
-  for phase in warmup1 warmup2 formal1 formal2 formal3; do
-    curl --fail-with-body -sS --max-time 1800 \
-      -D "$output/$phase.hdr" -o "$output/$phase.mp4" \
-      -w '%{http_code} %{time_total}\n' \
-      -H 'Accept: video/mp4' \
-      -F "model=$MODEL_ROOT" \
-      -F "prompt=<$PROMPT_FILE" \
-      -F 'width=1344' -F 'height=768' \
-      -F 'fps=24' -F 'num_frames=192' \
-      -F 'num_inference_steps=4' \
-      -F 'flow_shift=12' -F 'seed=42' \
-      -F 'extra_params={"task":"ref2va","duration":8.0,"aspect_ratio":"16:9","audio_flow_shift":3.0}' \
-      -F "input_references=@${REF_VIDEO};type=video/mp4" \
-      -F "input_references=@${REF_AUDIO};type=audio/mpeg" \
-      "http://127.0.0.1:$PORT/v1/videos/sync" \
-      > "$output/$phase.http_time.txt" || return 1
-  done
-}
+export PORT=19170
+export SCENE=mix_u8
+export OUTPUT="$WORK_ROOT/outputs/$SCENE"
+mkdir -p "$OUTPUT"
+test -s "$PROMPT_FILE" && test -s "$REF_VIDEO" && test -s "$REF_AUDIO"
+curl -fsS "http://127.0.0.1:$PORT/health"
 ```
 
-端口为示例值，实际使用分配到的空闲端口。先确认服务 `/health` 就绪再调用函数。
+直接发送一次完整请求，返回的 MP4 保存为 `$OUTPUT/result.mp4`：
+
+```bash
+curl --fail-with-body -sS --max-time 1800 \
+  -D "$OUTPUT/result.hdr" -o "$OUTPUT/result.mp4" \
+  -w '%{http_code} %{time_total}\n' \
+  -H 'Accept: video/mp4' \
+  -F "model=$MODEL_ROOT" \
+  -F "prompt=<$PROMPT_FILE" \
+  -F 'width=1344' -F 'height=768' \
+  -F 'fps=24' -F 'num_frames=192' \
+  -F 'num_inference_steps=4' \
+  -F 'flow_shift=12' -F 'seed=42' \
+  -F 'extra_params={"task":"ref2va","duration":8.0,"aspect_ratio":"16:9","audio_flow_shift":3.0}' \
+  -F "input_references=@${REF_VIDEO};type=video/mp4" \
+  -F "input_references=@${REF_AUDIO};type=audio/mpeg" \
+  "http://127.0.0.1:$PORT/v1/videos/sync" \
+  > "$OUTPUT/result.http_time.txt"
+```
+
+`prompt=<$PROMPT_FILE` 直接读取文件内容，保留原始末尾换行；
+两个 `input_references` 分别上传参考视频和参考音频。
+固定 Omni 版本的表单解析器不读取顶层 `audio_flow_shift`，
+因此将其放入 `extra_params`。端口为示例值，实际使用分配到的空闲端口。
 请求终端的 curl 需支持 `--fail-with-body`。
+
+正式测量时，用下面的循环替代上面的一次请求。
+每个配置执行 **2 次完整预热＋3 次正式请求**，预热也使用 4 步、8 秒规格。
+
+```bash
+for phase in warmup1 warmup2 formal1 formal2 formal3; do
+  curl --fail-with-body -sS --max-time 1800 \
+    -D "$OUTPUT/$phase.hdr" -o "$OUTPUT/$phase.mp4" \
+    -w '%{http_code} %{time_total}\n' \
+    -H 'Accept: video/mp4' \
+    -F "model=$MODEL_ROOT" \
+    -F "prompt=<$PROMPT_FILE" \
+    -F 'width=1344' -F 'height=768' \
+    -F 'fps=24' -F 'num_frames=192' \
+    -F 'num_inference_steps=4' \
+    -F 'flow_shift=12' -F 'seed=42' \
+    -F 'extra_params={"task":"ref2va","duration":8.0,"aspect_ratio":"16:9","audio_flow_shift":3.0}' \
+    -F "input_references=@${REF_VIDEO};type=video/mp4" \
+    -F "input_references=@${REF_AUDIO};type=audio/mpeg" \
+    "http://127.0.0.1:$PORT/v1/videos/sync" \
+    > "$OUTPUT/$phase.http_time.txt" || break
+done
+```
 
 检查每次请求为 HTTP 200，MP4 非空并可完整解码：
 
 ```bash
-# SCENE 与上面 run_ref2va 的参数相同，例如 mix_u8。
-export SCENE=mix_u8
 for phase in warmup1 warmup2 formal1 formal2 formal3; do
-  file="$WORK_ROOT/outputs/$SCENE/$phase.mp4"
+  file="$OUTPUT/$phase.mp4"
   ffprobe -v error -count_frames -show_streams -show_format -of json "$file"
   ffmpeg -v error -xerror -i "$file" -f null - || break
 done
-sha256sum "$WORK_ROOT/outputs/$SCENE/"*.mp4
+sha256sum "$OUTPUT/"*.mp4
 ```
 
 验收规格为 H.264、1344×768、24 fps、192 帧，容器时长与 8 秒相差不超过
@@ -556,10 +443,10 @@ MP4 SHA256 与其第二次预热一致，以及全 rank、103,359 tokens、50 �
 - **清理**：每阶段完成后结束服务，从宿主机执行 `docker stop "$CONTAINER"`；
   等待服务和 NPU 资源释放，再进入下一阶段。
 
-四个场景对应历史报告中量化通信、A+B 开启的配置。下面使用同窗 U8 对照，
-不是把另一个独立窗口的 8 卡耗时用于计算扩展比：
+下面是 **2026-12-09 两阶段管线的历史结果**，对应量化通信、A+B 开启的配置。
+使用同窗 U8 对照，不是把另一个独立窗口的 8 卡耗时用于计算扩展比：
 
-| 场景 | DiT（秒） | 线性度实测 | >80% 目标 |
+| 场景 | 历史 DiT（秒） | 历史线性度 | >80% 目标 |
 | --- | ---: | ---: | --- |
 | Mix，8 卡 U8 | 12.2261 | — | 对照 |
 | Mix，16 卡 CP2×U8 | 7.5896 | 80.55% | 达到 |
@@ -567,6 +454,6 @@ MP4 SHA256 与其第二次预热一致，以及全 rank、103,359 tokens、50 �
 | MXFP8，16 卡 CP2×U8 | 8.6435 | 79.18% | 未达到 |
 
 MXFP8 的 80.52% 是另一组 **BF16 通信**配置的结果，不属于本文四个量化通信场景。
-四个场景的命令行已在固定 Omni 版本中完成参数解析与两阶段配置生成验证，
-并核对设备范围、精度、并行度、注意力开关及采样参数与历史实验配置一致。
-本次命令行改写没有重新执行模型推理；以上数字来自已验收的历史复测记录。
+本次四个简化命令在固定 Omni 版本中完成参数解析和完整管线配置生成验证，
+并核对 NPU 数量、注意力精度、DiT 并行度及通信开关与对应历史配置一致。
+本次没有重新执行模型推理；完整管线的端到端耗时、输出一致性和线性度仍需实测。

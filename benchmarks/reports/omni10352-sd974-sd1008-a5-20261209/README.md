@@ -72,7 +72,10 @@ and archived HTTP end-to-end times are available in the
 
 The [complete test procedure](test-procedure.md) expands the test into four
 scenarios: Mix U8, Mix CP2 × U8, MXFP8 U8, and MXFP8 CP2 × U8. It includes
-container and environment commands, public deployment configurations, the
-request and measurement rules. Both 16-NPU scenarios target linearity above
-80%; the archived quantized-communication results are 80.55% for Mix and
-79.18% for MXFP8.
+container and environment commands, official-style CLI launches with inline
+attention configuration, and direct curl requests. These launches use the
+complete diffusion pipeline and require no external deployment JSON file.
+The archived results above used the two-stage disaggregated pipeline; they
+are not measurements of the simplified launches. Both 16-NPU scenarios
+target linearity above 80%; the archived quantized-communication results
+are 80.55% for Mix and 79.18% for MXFP8.
