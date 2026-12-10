@@ -34,7 +34,7 @@ assignments came from the shared scheduler. The scheduler reported
 | torch_npu | `2.10.0.post7` | Image metadata and archived calibration |
 | Transformers | `5.19.0` | Image package version file |
 | vLLM and Omni | vLLM `0.34.0`. Omni PR #10352 at `457c21c6a69e1e84882b8c9c1ea13e48245bfe14` | Service startup log and frozen Omni source |
-| MindIE-SD | Integrated source at `2570b6c82f6fc1bdaf8e0b6f7fa8e15c22649004` | Frozen runtime SDK with PR #974 and PR #1008 |
+| MindIE-SD | Official `dev` baseline `47efd243`, then PR #974 at `87c32b39` and PR #1008 at `8ebf2313`; native operators rebuilt | Python and operator paths select the rebuilt runtime SDK. The image's `mindiesd 3.3.0` remains installed. [Pinned source preparation](test-procedure.md#准备固定源码与模型) |
 | FFmpeg and ffprobe | `2.4.3` | Mounted binaries matched their archived SHA256 fingerprints |
 
 ## 4.1 Model weights, image and test inputs
@@ -73,6 +73,16 @@ config selects the attention backend, communication dtype and pipeline
 toggles.
 
 ### Procedure
+
+The [complete four-scenario test procedure](test-procedure.md) contains
+container creation, pinned source and operator preparation, environment
+variables, separate Mix/MXFP8 launches on 8/16 NPUs, the multipart request,
+and measurement and output checks. The four [deployment configurations](deploy/)
+are included so the launch instructions do not depend on private archive paths.
+They transcribe the archived stage settings with distinct public connector names.
+The reference video/audio and the experiment's diagnostic adapters are not
+bundled; the procedure identifies those dependencies and separates the manual
+inference instructions from the archived timing results.
 
 1. Submit the frozen primary U8 and scaling plans through `npuq`. Each
    stage starts the pinned image with its assigned NPUs, host networking,

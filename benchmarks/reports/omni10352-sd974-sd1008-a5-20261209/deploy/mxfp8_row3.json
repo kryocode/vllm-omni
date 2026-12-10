@@ -1,0 +1,106 @@
+{
+  "pipeline": "minimax_h3_disaggregated",
+  "async_chunk": false,
+  "trust_remote_code": true,
+  "distributed_executor_backend": "mp",
+  "parallel_stage_init": false,
+  "connectors": {
+    "shared_memory_connector": {
+      "name": "SharedMemoryConnector",
+      "extra": {
+        "wakeup_scope": "ref2va-retest-mxfp8_row3",
+        "stage_id": 1
+      }
+    }
+  },
+  "stages": [
+    {
+      "stage_id": 0,
+      "devices": "0,1,2,3,4,5,6,7",
+      "max_num_seqs": 1,
+      "gpu_memory_utilization": 0.2,
+      "tensor_parallel_size": 8,
+      "dtype": "bfloat16",
+      "enforce_eager": true,
+      "max_model_len": 8192,
+      "output_connectors": {
+        "to_stage_1": "shared_memory_connector"
+      },
+      "hf_overrides": {
+        "minimax_h3_encoder_components": {
+          "text_encoder": {
+            "parallel_mode": "tp"
+          },
+          "video_vae": {
+            "parallel_mode": "patch"
+          },
+          "audio_vae": {
+            "parallel_mode": "leader"
+          }
+        }
+      },
+      "default_sampling_params": {
+        "max_tokens": 1,
+        "temperature": 0.0,
+        "detokenize": false
+      },
+      "max_num_batched_tokens": 4096,
+      "task_type": "ref2va",
+      "mm_processor_cache_gb": 0.0,
+      "enable_prefix_caching": false
+    },
+    {
+      "stage_id": 1,
+      "devices": "0,1,2,3,4,5,6,7",
+      "num_gpus": 8,
+      "max_num_seqs": 1,
+      "dtype": "bfloat16",
+      "gpu_memory_utilization": 0.72,
+      "model_loaded": {
+        "text_encoder": false,
+        "vae_encoder": false,
+        "vae_decoder": true
+      },
+      "parallel_config": {
+        "tensor_parallel_size": 1,
+        "ulysses_degree": 8,
+        "ring_degree": 1,
+        "allgather_degree": 1,
+        "vae_patch_parallel_size": 1
+      },
+      "diffusion_attention_config": {
+        "default": {
+          "backend": "RAINFUSION_ATTN",
+          "block_sparse": {
+            "sparse_type": "rf_v3",
+            "precision": "mxfp8",
+            "bsa_backend": "cann",
+            "sparsity": 0.8,
+            "start_step": 0,
+            "end_step": 0,
+            "parallel": {
+              "overlap_comm": true,
+              "rainfusion_reorder_hoist": true,
+              "optimize_attention_pipeline": true,
+              "quantized_comm": true
+            }
+          }
+        }
+      },
+      "diffusion_kv_cache_dtype": "auto",
+      "enable_diffusion_pipeline_profiler": true,
+      "input_connectors": {
+        "from_stage_0": "shared_memory_connector"
+      },
+      "default_sampling_params": {
+        "seed": 42,
+        "num_inference_steps": 4
+      },
+      "task_type": "ref2va",
+      "additional_config": {
+        "hccl_expansion_mode": 2
+      },
+      "enable_layerwise_offload": false
+    }
+  ]
+}

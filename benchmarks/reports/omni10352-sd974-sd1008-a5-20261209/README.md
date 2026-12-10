@@ -69,3 +69,10 @@ This result document was prepared with AI assistance and checked against the acc
 The test server inventory, pinned software and image, validation procedure
 and archived HTTP end-to-end times are available in the
 [test environment and validation record](environment-and-validation.md).
+
+The [complete test procedure](test-procedure.md) expands the test into four
+scenarios: Mix U8, Mix CP2 × U8, MXFP8 U8, and MXFP8 CP2 × U8. It includes
+container and environment commands, public deployment configurations, the
+request and measurement rules. Both 16-NPU scenarios target linearity above
+80%; the archived quantized-communication results are 80.55% for Mix and
+79.18% for MXFP8.
