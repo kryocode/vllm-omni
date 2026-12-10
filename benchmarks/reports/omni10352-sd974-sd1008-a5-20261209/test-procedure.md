@@ -11,11 +11,19 @@
 | 8（U8） | Ref2VA | MXFP8 / CANN | Q/K/V MXFP8 和 E8M0 scale | 打开 | 同上 | 同上 | 8 卡对照 |
 | 16（CP2×U8） | Ref2VA | MXFP8 / CANN | Q/K/V MXFP8 和 E8M0 scale | 打开 | 同上 | 同上 | >80% |
 
-这里的 Mix/MXFP8 指 RF-v3 注意力及对应的通信表示。四份部署配置均使用
+这里的 Mix/MXFP8 指 RF-v3 注意力及对应的通信表示。四个场景均使用
 `dtype=bfloat16`，没有设置 DiT 或 VAE 权重量化。注意力稀疏率为 80%，
 `start_step=0`、`end_step=0`；开启通算掩盖、重排前置和注意力流水优化，
 关闭 layerwise offload 和编码器缓存。DiT 固定 4 步，`seed=42`、
 `flow_shift=12`、`audio_flow_shift=3.0`。
+
+步骤 3–6 为每个场景给出完整的命令行配置，不使用外部部署 JSON 文件。
+`--stage-overrides.0.*` 配置编码阶段，`--stage-overrides.1.*` 配置生成阶段；
+`--diffusion-attention-config.default.*` 配置生成阶段的注意力。
+这些点号参数由固定版本的命令行解析器合并并传入相应阶段。
+阶段拓扑和连接器使用固定版本主仓自带的
+[`minimax_h3_disaggregated.yaml`](https://github.com/vllm-project/vllm-omni/blob/457c21c6a69e1e84882b8c9c1ea13e48245bfe14/vllm_omni/deploy/minimax_h3_disaggregated.yaml)，
+需要手动设置的实验参数全部写在各场景的启动命令中。
 
 ## 准备固定源码与模型
 
@@ -51,8 +59,7 @@ git -C "$WORK_ROOT/sources/vllm-omni" switch --detach \
   457c21c6a69e1e84882b8c9c1ea13e48245bfe14
 ```
 
-从本报告所在的发布分支复制[四份部署配置](deploy/)到
-`$WORK_ROOT/deploy/`，模型使用官方
+模型使用官方
 [MiniMaxAI/MiniMax-H3 的 Ref2VA 权重](https://huggingface.co/MiniMaxAI/MiniMax-H3/tree/main/Ref2VA)。
 `MODEL_ROOT` 应指向包含 `Ref2VA/`、`model_index.json` 等内容的模型根目录。
 本轮没有加载额外 LoRA；本地 DiT 的 13 个分片文件名和大小、配置及索引哈希与官方仓一致，
@@ -121,10 +128,16 @@ docker exec -it "$CONTAINER" bash
 准备构建依赖，保持表中的 torch/torch_npu/CANN 版本。
 
 ```bash
-export MODEL_ROOT="$MODEL_STORE/MiniMax-H3@Ref2VA"
+export MODEL_SOURCE="$MODEL_STORE/MiniMax-H3@Ref2VA"
+export MODEL_ROOT="$WORK_ROOT/minimax_h3_disaggregated"
+test -d "$MODEL_SOURCE"
+if [ ! -e "$MODEL_ROOT" ] && [ ! -L "$MODEL_ROOT" ]; then
+  ln -s "$MODEL_SOURCE" "$MODEL_ROOT"
+fi
+test "$(readlink -f "$MODEL_ROOT")" = "$(readlink -f "$MODEL_SOURCE")"
+
 export SD_SDK="$WORK_ROOT/sources/MindIE-SD"
 export OMNI_SRC="$WORK_ROOT/sources/vllm-omni"
-export DEPLOY_DIR="$WORK_ROOT/deploy"
 export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest
 export ASCEND_HOME_PATH="$ASCEND_TOOLKIT_HOME"
 export ASCEND_COMPUTE_UNIT=ascend950
@@ -141,6 +154,9 @@ test -s "$SD_SDK/mindiesd/plugin/libPTAExtensionOPS.so"
 
 两个构建脚本分别生成 OPP vendors 和 `libPTAExtensionOPS.so`。配置加载路径，
 优先使用这份源码和算子；镜像自带的 `mindiesd 3.3.0` 保留。
+`MODEL_ROOT` 是指向原模型目录的软链接，权重仍使用 `MODEL_SOURCE` 中的文件。
+使用 `minimax_h3_disaggregated` 这个名称，是为了让固定版本按模型目录名识别
+两阶段 H3 管线，从主仓加载内置拓扑；原目录名 `MiniMax-H3@Ref2VA` 无法命中该名称规则。
 
 ```bash
 export MX_EXTENSION=/path/to/native-mxfp8/torch_ops_extension
@@ -171,6 +187,37 @@ python3 -c 'import mindiesd, vllm_omni; print(mindiesd.__file__); print(vllm_omn
 上述最小 `sitecustomize.py` 只设置确定性，不能替代这些诊断和注册适配器。
 不要把未加载同一原生算子路径的测试结果直接对照为同一路径的性能。
 
+下面列出四个场景共同使用的开关，每个启动命令都显式传入这些参数。
+下表参数统一加上 `--diffusion-attention-config.default.` 前缀：
+
+| 命令行参数后缀 | 四个场景的值 | 作用 |
+| --- | --- | --- |
+| `backend` | `RAINFUSION_ATTN` | 选择 RainFusion 注意力后端 |
+| `block_sparse.sparse_type` | `rf_v3` | 选择 RF-v3 稀疏注意力 |
+| `block_sparse.sparsity` | `0.8` | 设置注意力稀疏率为 80% |
+| `block_sparse.start_step` / `block_sparse.end_step` | `0` / `0` | 保持原复测的步数范围配置 |
+| `block_sparse.parallel.quantized_comm` | `true` | **开启量化通信** |
+| `block_sparse.parallel.overlap_comm` | `true` | **开启通信与计算重叠（通算掩盖）** |
+| `block_sparse.parallel.rainfusion_reorder_hoist` | `true` | **开启注意力重排前置** |
+| `block_sparse.parallel.optimize_attention_pipeline` | `true` | **开启注意力流水优化** |
+
+不同场景的精度、后端和并行度如下：
+
+| 命令行参数 | Mix 8 卡 | Mix 16 卡 | MXFP8 8 卡 | MXFP8 16 卡 |
+| --- | --- | --- | --- | --- |
+| `--diffusion-attention-config.default.block_sparse.precision` | `mix` | `mix` | `mxfp8` | `mxfp8` |
+| `--diffusion-attention-config.default.block_sparse.bsa_backend` | `eagle` | `eagle` | `cann` | `cann` |
+| `--ulysses-degree` | `8` | `8` | `8` | `8` |
+| `--allgather-degree` | `1` | `2` | `1` | `2` |
+| `--ring-degree` | `1` | `1` | `1` | `1` |
+
+生成阶段通过 `--stage-overrides.1.enable_diffusion_pipeline_profiler true`
+开启阶段计时，通过 `--stage-overrides.1.enable_layerwise_offload false`
+关闭逐层卸载；编码阶段通过 `--stage-overrides.0.enable_prefix_caching false`
+和 `--stage-overrides.0.mm_processor_cache_gb 0.0` 关闭缓存。
+两个阶段的 `dtype` 均为 `bfloat16`。16 卡场景中，编码阶段仍使用 8 卡 TP，
+生成阶段使用全部 16 卡执行 CP2×U8，具体设备范围写在各场景命令中。
+
 ## 3. 场景一：Ref2VA Mix（8 卡，U8）
 
 Q/K INT8、V FP8 量化通信，通算掩盖打开。使用 RF-v3 Mix/Eagle 后端，
@@ -180,11 +227,51 @@ Q/K INT8、V FP8 量化通信，通算掩盖打开。使用 RF-v3 Mix/Eagle 后�
 ```bash
 export PORT=19170
 export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
-export DEPLOY_CONFIG="$DEPLOY_DIR/mix_row3.json"
 
 vllm-omni serve "$MODEL_ROOT" \
-  --omni --trust-remote-code --dtype bfloat16 \
-  --deploy-config "$DEPLOY_CONFIG" \
+  --omni --trust-remote-code --dtype bfloat16 --no-async-chunk \
+  --distributed-executor-backend mp \
+  --stage-overrides.0.devices '0,1,2,3,4,5,6,7' \
+  --stage-overrides.0.tensor_parallel_size 8 \
+  --stage-overrides.0.max_num_seqs 1 \
+  --stage-overrides.0.gpu_memory_utilization 0.2 \
+  --stage-overrides.0.enforce_eager true \
+  --stage-overrides.0.max_model_len 8192 \
+  --stage-overrides.0.max_num_batched_tokens 4096 \
+  --stage-overrides.0.task_type ref2va \
+  --stage-overrides.0.mm_processor_cache_gb 0.0 \
+  --stage-overrides.0.enable_prefix_caching false \
+  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.text_encoder.parallel_mode tp \
+  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.video_vae.parallel_mode patch \
+  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.audio_vae.parallel_mode leader \
+  --stage-overrides.1.devices '0,1,2,3,4,5,6,7' \
+  --stage-overrides.1.num_gpus 8 \
+  --stage-overrides.1.max_num_seqs 1 \
+  --stage-overrides.1.gpu_memory_utilization 0.72 \
+  --stage-overrides.1.model_loaded.text_encoder false \
+  --stage-overrides.1.model_loaded.vae_encoder false \
+  --stage-overrides.1.model_loaded.vae_decoder true \
+  --stage-overrides.1.parallel_config.tensor_parallel_size 1 \
+  --ulysses-degree 8 --ring-degree 1 --allgather-degree 1 \
+  --vae-patch-parallel-size 1 \
+  --diffusion-attention-config.default.backend RAINFUSION_ATTN \
+  --diffusion-attention-config.default.block_sparse.sparse_type rf_v3 \
+  --diffusion-attention-config.default.block_sparse.precision mix \
+  --diffusion-attention-config.default.block_sparse.bsa_backend eagle \
+  --diffusion-attention-config.default.block_sparse.sparsity 0.8 \
+  --diffusion-attention-config.default.block_sparse.start_step 0 \
+  --diffusion-attention-config.default.block_sparse.end_step 0 \
+  --diffusion-attention-config.default.block_sparse.parallel.quantized_comm true \
+  --diffusion-attention-config.default.block_sparse.parallel.overlap_comm true \
+  --diffusion-attention-config.default.block_sparse.parallel.rainfusion_reorder_hoist true \
+  --diffusion-attention-config.default.block_sparse.parallel.optimize_attention_pipeline true \
+  --stage-overrides.1.diffusion_kv_cache_dtype auto \
+  --stage-overrides.1.enable_diffusion_pipeline_profiler true \
+  --stage-overrides.1.enable_layerwise_offload false \
+  --stage-overrides.1.task_type ref2va \
+  --stage-overrides.1.additional_config.hccl_expansion_mode 2 \
+  --default-sampling-params.1.seed 42 \
+  --default-sampling-params.1.num_inference_steps 4 \
   --stage-init-timeout 1800 --init-timeout 1800 \
   --port "$PORT"
 ```
@@ -205,11 +292,51 @@ Q/K INT8、V FP8 量化通信，通算掩盖打开。使用 RF-v3 Mix/Eagle 后�
 ```bash
 export PORT=19171
 export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-export DEPLOY_CONFIG="$DEPLOY_DIR/mix_row4.json"
 
 vllm-omni serve "$MODEL_ROOT" \
-  --omni --trust-remote-code --dtype bfloat16 \
-  --deploy-config "$DEPLOY_CONFIG" \
+  --omni --trust-remote-code --dtype bfloat16 --no-async-chunk \
+  --distributed-executor-backend mp \
+  --stage-overrides.0.devices '0,1,2,3,4,5,6,7' \
+  --stage-overrides.0.tensor_parallel_size 8 \
+  --stage-overrides.0.max_num_seqs 1 \
+  --stage-overrides.0.gpu_memory_utilization 0.2 \
+  --stage-overrides.0.enforce_eager true \
+  --stage-overrides.0.max_model_len 8192 \
+  --stage-overrides.0.max_num_batched_tokens 4096 \
+  --stage-overrides.0.task_type ref2va \
+  --stage-overrides.0.mm_processor_cache_gb 0.0 \
+  --stage-overrides.0.enable_prefix_caching false \
+  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.text_encoder.parallel_mode tp \
+  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.video_vae.parallel_mode patch \
+  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.audio_vae.parallel_mode leader \
+  --stage-overrides.1.devices '0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15' \
+  --stage-overrides.1.num_gpus 16 \
+  --stage-overrides.1.max_num_seqs 1 \
+  --stage-overrides.1.gpu_memory_utilization 0.72 \
+  --stage-overrides.1.model_loaded.text_encoder false \
+  --stage-overrides.1.model_loaded.vae_encoder false \
+  --stage-overrides.1.model_loaded.vae_decoder true \
+  --stage-overrides.1.parallel_config.tensor_parallel_size 1 \
+  --ulysses-degree 8 --ring-degree 1 --allgather-degree 2 \
+  --vae-patch-parallel-size 1 \
+  --diffusion-attention-config.default.backend RAINFUSION_ATTN \
+  --diffusion-attention-config.default.block_sparse.sparse_type rf_v3 \
+  --diffusion-attention-config.default.block_sparse.precision mix \
+  --diffusion-attention-config.default.block_sparse.bsa_backend eagle \
+  --diffusion-attention-config.default.block_sparse.sparsity 0.8 \
+  --diffusion-attention-config.default.block_sparse.start_step 0 \
+  --diffusion-attention-config.default.block_sparse.end_step 0 \
+  --diffusion-attention-config.default.block_sparse.parallel.quantized_comm true \
+  --diffusion-attention-config.default.block_sparse.parallel.overlap_comm true \
+  --diffusion-attention-config.default.block_sparse.parallel.rainfusion_reorder_hoist true \
+  --diffusion-attention-config.default.block_sparse.parallel.optimize_attention_pipeline true \
+  --stage-overrides.1.diffusion_kv_cache_dtype auto \
+  --stage-overrides.1.enable_diffusion_pipeline_profiler true \
+  --stage-overrides.1.enable_layerwise_offload false \
+  --stage-overrides.1.task_type ref2va \
+  --stage-overrides.1.additional_config.hccl_expansion_mode 2 \
+  --default-sampling-params.1.seed 42 \
+  --default-sampling-params.1.num_inference_steps 4 \
   --stage-init-timeout 1800 --init-timeout 1800 \
   --port "$PORT"
 ```
@@ -230,11 +357,51 @@ Q/K/V MXFP8 及 E8M0 scale 量化通信，通算掩盖打开。使用 RF-v3 MXFP
 ```bash
 export PORT=19172
 export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
-export DEPLOY_CONFIG="$DEPLOY_DIR/mxfp8_row3.json"
 
 vllm-omni serve "$MODEL_ROOT" \
-  --omni --trust-remote-code --dtype bfloat16 \
-  --deploy-config "$DEPLOY_CONFIG" \
+  --omni --trust-remote-code --dtype bfloat16 --no-async-chunk \
+  --distributed-executor-backend mp \
+  --stage-overrides.0.devices '0,1,2,3,4,5,6,7' \
+  --stage-overrides.0.tensor_parallel_size 8 \
+  --stage-overrides.0.max_num_seqs 1 \
+  --stage-overrides.0.gpu_memory_utilization 0.2 \
+  --stage-overrides.0.enforce_eager true \
+  --stage-overrides.0.max_model_len 8192 \
+  --stage-overrides.0.max_num_batched_tokens 4096 \
+  --stage-overrides.0.task_type ref2va \
+  --stage-overrides.0.mm_processor_cache_gb 0.0 \
+  --stage-overrides.0.enable_prefix_caching false \
+  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.text_encoder.parallel_mode tp \
+  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.video_vae.parallel_mode patch \
+  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.audio_vae.parallel_mode leader \
+  --stage-overrides.1.devices '0,1,2,3,4,5,6,7' \
+  --stage-overrides.1.num_gpus 8 \
+  --stage-overrides.1.max_num_seqs 1 \
+  --stage-overrides.1.gpu_memory_utilization 0.72 \
+  --stage-overrides.1.model_loaded.text_encoder false \
+  --stage-overrides.1.model_loaded.vae_encoder false \
+  --stage-overrides.1.model_loaded.vae_decoder true \
+  --stage-overrides.1.parallel_config.tensor_parallel_size 1 \
+  --ulysses-degree 8 --ring-degree 1 --allgather-degree 1 \
+  --vae-patch-parallel-size 1 \
+  --diffusion-attention-config.default.backend RAINFUSION_ATTN \
+  --diffusion-attention-config.default.block_sparse.sparse_type rf_v3 \
+  --diffusion-attention-config.default.block_sparse.precision mxfp8 \
+  --diffusion-attention-config.default.block_sparse.bsa_backend cann \
+  --diffusion-attention-config.default.block_sparse.sparsity 0.8 \
+  --diffusion-attention-config.default.block_sparse.start_step 0 \
+  --diffusion-attention-config.default.block_sparse.end_step 0 \
+  --diffusion-attention-config.default.block_sparse.parallel.quantized_comm true \
+  --diffusion-attention-config.default.block_sparse.parallel.overlap_comm true \
+  --diffusion-attention-config.default.block_sparse.parallel.rainfusion_reorder_hoist true \
+  --diffusion-attention-config.default.block_sparse.parallel.optimize_attention_pipeline true \
+  --stage-overrides.1.diffusion_kv_cache_dtype auto \
+  --stage-overrides.1.enable_diffusion_pipeline_profiler true \
+  --stage-overrides.1.enable_layerwise_offload false \
+  --stage-overrides.1.task_type ref2va \
+  --stage-overrides.1.additional_config.hccl_expansion_mode 2 \
+  --default-sampling-params.1.seed 42 \
+  --default-sampling-params.1.num_inference_steps 4 \
   --stage-init-timeout 1800 --init-timeout 1800 \
   --port "$PORT"
 ```
@@ -255,11 +422,51 @@ Q/K/V MXFP8 及 E8M0 scale 量化通信，通算掩盖打开。使用 RF-v3 MXFP
 ```bash
 export PORT=19173
 export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-export DEPLOY_CONFIG="$DEPLOY_DIR/mxfp8_row4.json"
 
 vllm-omni serve "$MODEL_ROOT" \
-  --omni --trust-remote-code --dtype bfloat16 \
-  --deploy-config "$DEPLOY_CONFIG" \
+  --omni --trust-remote-code --dtype bfloat16 --no-async-chunk \
+  --distributed-executor-backend mp \
+  --stage-overrides.0.devices '0,1,2,3,4,5,6,7' \
+  --stage-overrides.0.tensor_parallel_size 8 \
+  --stage-overrides.0.max_num_seqs 1 \
+  --stage-overrides.0.gpu_memory_utilization 0.2 \
+  --stage-overrides.0.enforce_eager true \
+  --stage-overrides.0.max_model_len 8192 \
+  --stage-overrides.0.max_num_batched_tokens 4096 \
+  --stage-overrides.0.task_type ref2va \
+  --stage-overrides.0.mm_processor_cache_gb 0.0 \
+  --stage-overrides.0.enable_prefix_caching false \
+  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.text_encoder.parallel_mode tp \
+  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.video_vae.parallel_mode patch \
+  --stage-overrides.0.hf_overrides.minimax_h3_encoder_components.audio_vae.parallel_mode leader \
+  --stage-overrides.1.devices '0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15' \
+  --stage-overrides.1.num_gpus 16 \
+  --stage-overrides.1.max_num_seqs 1 \
+  --stage-overrides.1.gpu_memory_utilization 0.72 \
+  --stage-overrides.1.model_loaded.text_encoder false \
+  --stage-overrides.1.model_loaded.vae_encoder false \
+  --stage-overrides.1.model_loaded.vae_decoder true \
+  --stage-overrides.1.parallel_config.tensor_parallel_size 1 \
+  --ulysses-degree 8 --ring-degree 1 --allgather-degree 2 \
+  --vae-patch-parallel-size 1 \
+  --diffusion-attention-config.default.backend RAINFUSION_ATTN \
+  --diffusion-attention-config.default.block_sparse.sparse_type rf_v3 \
+  --diffusion-attention-config.default.block_sparse.precision mxfp8 \
+  --diffusion-attention-config.default.block_sparse.bsa_backend cann \
+  --diffusion-attention-config.default.block_sparse.sparsity 0.8 \
+  --diffusion-attention-config.default.block_sparse.start_step 0 \
+  --diffusion-attention-config.default.block_sparse.end_step 0 \
+  --diffusion-attention-config.default.block_sparse.parallel.quantized_comm true \
+  --diffusion-attention-config.default.block_sparse.parallel.overlap_comm true \
+  --diffusion-attention-config.default.block_sparse.parallel.rainfusion_reorder_hoist true \
+  --diffusion-attention-config.default.block_sparse.parallel.optimize_attention_pipeline true \
+  --stage-overrides.1.diffusion_kv_cache_dtype auto \
+  --stage-overrides.1.enable_diffusion_pipeline_profiler true \
+  --stage-overrides.1.enable_layerwise_offload false \
+  --stage-overrides.1.task_type ref2va \
+  --stage-overrides.1.additional_config.hccl_expansion_mode 2 \
+  --default-sampling-params.1.seed 42 \
+  --default-sampling-params.1.num_inference_steps 4 \
   --stage-init-timeout 1800 --init-timeout 1800 \
   --port "$PORT"
 ```
@@ -280,7 +487,7 @@ run_ref2va mxfp8_cp2_u8
 
 ```bash
 export WORK_ROOT=/path/to/ref2va-retest
-export MODEL_ROOT=/path/to/models/MiniMax-H3@Ref2VA
+export MODEL_ROOT="$WORK_ROOT/minimax_h3_disaggregated"
 export PROMPT_FILE="$WORK_ROOT/inputs/prompt.txt"
 export REF_VIDEO="$WORK_ROOT/inputs/reference.mp4"
 export REF_AUDIO="$WORK_ROOT/inputs/reference_audio.mp3"
@@ -360,4 +567,6 @@ MP4 SHA256 与其第二次预热一致，以及全 rank、103,359 tokens、50 �
 | MXFP8，16 卡 CP2×U8 | 8.6435 | 79.18% | 未达到 |
 
 MXFP8 的 80.52% 是另一组 **BF16 通信**配置的结果，不属于本文四个量化通信场景。
-本次文档同步没有重新执行模型推理；以上数字来自已验收的历史复测记录。
+四个场景的命令行已在固定 Omni 版本中完成参数解析与两阶段配置生成验证，
+并核对设备范围、精度、并行度、注意力开关及采样参数与历史实验配置一致。
+本次命令行改写没有重新执行模型推理；以上数字来自已验收的历史复测记录。
