@@ -62,7 +62,7 @@ Original default-mode failures and failed V2 bandwidth data remain archived and 
 - [Full-precision results and formal DiT samples](results.json).
 - [Per-rank bandwidth numerators, measured denominators, validation summary and archive locations](verification.json).
 
-Raw videos, tensors, profiling files, logs, weights and credentials are not included. The verification file identifies retained local archives; these paths require access to the experiment server and are not independently downloadable GitHub assets.
+The current version excludes test videos, audio files, prompt text, tensors, profiling files, logs, weights and credentials. Test inputs must be supplied separately. The verification file identifies retained local archives; these paths require access to the experiment server and are not independently downloadable GitHub assets.
 
 This result document was prepared with AI assistance and checked against the accepted experiment records.
 

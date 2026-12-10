@@ -62,52 +62,17 @@ git -C "$WORK_ROOT/sources/vllm-omni" switch --detach \
 
 | 文件 | 测试规格 / 标识 |
 | --- | --- |
-| [`prompt.txt`](inputs/prompt.txt) | 原始固定英文提示词，3,555 字符（含末尾换行）；全文见下方折叠内容 |
+| `prompt.txt` | 自行准备的固定英文提示词；原测试为 3,555 字符（含末尾换行） |
 | `reference.mp4` | H.264，1344×768，24 fps，124 帧，视频轨约 5.17 秒；自带 32 kHz 双声道 AAC |
 | `reference_audio.mp3` | 约 8.52 秒，44.1 kHz，双声道 MP3 |
 | 参考视频 SHA256 | `5c9d33dfc517438c59e93da7b3d0b2a62e3cf69bc2adb7d1b2d33d7d8df7161f` |
 | 参考音频 SHA256 | `2a48d447b343b38a2c504d5281a0c97c688db0ba87931ed9282c598bd6752454` |
 
-原始提示词与[官方 Ref2VA 示例](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/scripts/readme/reproducible-768p-ref2va-request.sh)
-的 prompt 正文一致，复测文件保留末尾换行。参考 MP3 可从该官方示例的第二个
-`conditions[].uri` 获取，已核对其 SHA256 与本轮一致。该示例的参考 MP4
-与本轮文件的 SHA256 不同，不能直接替代。本轮参考视频未随报告发布，也没有在本报告中
-提供可核实的公共下载链接。获取同一素材后应检查上述 SHA256；替换素材会改变测试工作量。
+当前版本仅记录输入规格和文件标识，不包含测试视频、音频文件或提示词正文。
+测试素材由复测者自行准备；替换素材会改变测试工作量。
 原实验还加载了独立的原生 MXFP8 attention 扩展及 companion OPP vendor；
 它们是下文 `MX_EXTENSION`、`MX_OPP_VENDOR` 的依赖，不是两个 SD PR 的替代品，
 也未随本报告发布。
-
-<details>
-<summary>原始英文提示词（保存正文为 prompt.txt）</summary>
-
-```text
-subject_definitions:
-<Subject 1> is the young man with short wavy blonde hair, wearing a bright pink suit jacket, matching pink trousers, an unbuttoned white shirt, and silver rings, holding a small black lamb in his arms in <Video 1>.
-<Video 1> is the source video for the editing task.
-<Audio 1> is the synchronized audio track of <Video 1>, providing the background music.
-<Audio 2> is the voice timbre reference for <Subject 1>'s voice, containing a spoken male voiceover.
-
-summary:
-[video editing + audio reference + audio reuse] The target video is an edited version of <Video 1>. <Subject 1>, wearing a bright pink suit and holding a black lamb, stands in a grassy field with other white lambs in the background. The edit animates <Subject 1>'s face to speak the user-provided dialogue. <Audio 1> is partially reused as the continuous background music, while the target references the calm male voice timbre of <Audio 2> for <Subject 1>'s spoken lines.
-
-retention_analysis:
-<Subject 1> (appears in [Shot 1]): fully_preserved - the man retains his identity, wavy blonde hair, pink suit, white shirt, accessories, and the black lamb he holds, with his mouth newly animated to speak.
-<Video 1> (source video editing): fully_preserved - the original camera framing, warm golden hour lighting, grassy hill setting, and background white lambs are maintained while the central character is edited.
-<Audio 1>: partially_copy - the atmospheric background music from <Audio 1> is reused in the target video, mixed beneath the newly added spoken dialogue.
-<Audio 2>: reference - the target audio references the male voice timbre from <Audio 2> to generate <Subject 1>'s spoken dialogue.
-
-detailed_description:
-The target video is in realistic photographic style.
-[Shot 1] The shot begins from the source <Video 1>, showing <Subject 1>, a young man with short wavy blonde hair, wearing a bright pink suit jacket, matching pink trousers, and a casually unbuttoned white shirt. He stands confidently in a sunlit green pasture, gently holding a small black lamb securely in his arms. The warm, golden hour lighting casts soft shadows across his face and the bright pink fabric of his suit. Behind him, several white lambs stand and graze on the rolling grassy hill against a clear, pale blue sky. The atmospheric background music from <Audio 1> plays continuously throughout the scene. <Subject 1> physically speaks, his mouth movements naturally syncing to the new dialogue, with his voice timbre referencing the calm male delivery from <Audio 2>. Looking thoughtfully forward, <Subject 1> (S1) speaks softly, <d>[English] Follow the wind, live free.</d> As he delivers the line, he subtly shifts his weight, cradling the resting black lamb while the camera slowly pushes in. <Subject 1> (S1) continues his thought, <d>[English] Leave worries behind, enjoy the moment.</d> Exactly as his voice stops, his lips meet in a relaxed, peaceful smile, and his jaw ceases speaking motion. He then turns his gaze slightly away toward the horizon, gently stroking the black lamb's fleece with his fingers as the camera holds on this tranquil, sunlit state through the end of the video.
-
-overall_soundscape:
-The soundscape consists of the continuous, atmospheric background music from <Audio 1>, overlaid with the clear, calm male dialogue spoken by the main character, referencing the voice timbre of <Audio 2>.
-
-non_diegetic_music:
-The atmospheric, sustained background music from <Audio 1> is reused as the continuous score, playing quietly beneath the spoken dialogue.
-```
-
-</details>
 
 ## 1. 创建并进入容器
 
@@ -309,7 +274,7 @@ run_ref2va mxfp8_cp2_u8
 ## 7. 公共请求与输出验收
 
 在请求终端定义以下函数，`MODEL_ROOT` 必须与服务的容器内模型路径一致。
-将报告中的 [`prompt.txt`](inputs/prompt.txt) 复制到工作目录的 `inputs/` 下。
+将自行准备的 `prompt.txt` 和参考音视频放到工作目录的 `inputs/` 下。
 每个配置执行 **2 次完整预热＋3 次正式请求**，预热也使用 4 步、8 秒规格。
 `prompt` 字段直接读取文件内容，保留原始末尾换行。
 
